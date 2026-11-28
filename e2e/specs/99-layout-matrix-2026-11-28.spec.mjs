@@ -144,10 +144,10 @@ for (const role of ONLY) {
           await settle(page);
           await page.waitForTimeout(400);
           const found = await page.evaluate(measure);
-          if (found.length) {
+          if (found.length || process.env.LAYOUT_SHOT_ALL === "1") { // LAYOUT_SHOT_ALL=1: every page (after-pictures of clean pages)
             const file = `${role}-${id}-${name}.png`;
             await page.screenshot({ path: join(SHOTS, file), fullPage: true });
-            appendFileSync(LOG, `${JSON.stringify({ role, page: id, label, state: name, shot: file, found })}\n`);
+            if (found.length) appendFileSync(LOG, `${JSON.stringify({ role, page: id, label, state: name, shot: file, found })}\n`);
           }
           for (const f of found) expect.soft(f, where).toBeUndefined();
         }
