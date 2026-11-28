@@ -68,7 +68,7 @@ function measure() {
   }
 
   // Filter bars: same height, one top line per row.
-  for (const bar of root.querySelectorAll("[data-slot=filter-bar]")) {
+  for (const bar of root.querySelectorAll("[data-slot=filter-bar],[data-slot=table-toolbar]")) {
     if (!visible(bar)) continue;
     const controls = [...bar.querySelectorAll("input:not([type=checkbox]):not([type=hidden]),[data-slot=select-trigger],[data-slot=popover-trigger],[data-slot=button],button[role=combobox]")]
       .filter((c) => visible(c) && !c.closest("[data-slot=popover-content]") && !c.parentElement.closest("[data-slot=select-trigger],[data-slot=popover-trigger]"));

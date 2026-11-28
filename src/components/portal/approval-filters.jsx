@@ -105,7 +105,7 @@ export function useApprovalFilters(rows, { prefix, get, typeLabel = "Type", stat
   }, [list, q, type, status, branch, cat, emp, from, to, sort, get, person]);
 
   const toolbar = (
-    <div className={BAR} data-testid={`${prefix}-filters`} data-owns-search="true">
+    <div className={BAR} data-slot="filter-bar" data-testid={`${prefix}-filters`} data-owns-search="true">
       <Input type="search" data-filter="search" aria-label="Search name, ID or details" className="rounded-md" placeholder="Search name, ID or details…" value={q} onChange={(e) => setQ(e.target.value)} />
       {get.type ? (
         <Select value={type} onValueChange={setType}>
