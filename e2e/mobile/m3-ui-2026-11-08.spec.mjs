@@ -36,7 +36,8 @@ test("2026-11-08 on a phone: toolbars, dropdown sheets, toasts, rates, backup", 
       const search = await bar.locator('input[type="search"]').boundingBox();
       const isFilterBar = (await bar.getAttribute("data-slot")) === "filter-bar";
       const tools = await bar.locator(isFilterBar ? '[data-slot="select-trigger"], [data-slot="popover-trigger"], button[role="combobox"]' : '[data-slot="table-toolbar-tools"]').first().boundingBox();
-      const tab = await bar.locator('[role="tab"]').first().boundingBox();
+      // Tabs sit in the toolbar on older pages; a filter bar has them in the card header (or none).
+      const tab = (await bar.locator('[role="tab"]').count()) ? await bar.locator('[role="tab"]').first().boundingBox() : null;
       check(pageId, search.y + search.height <= tools.y + 1 && search.width >= W - 120, `search on top (${Math.round(search.width)} px wide), filters below`);
       check(pageId, !tab || tab.height >= 40, `tab target ${Math.round(tab?.height || 0)} px tall`);
       check(pageId, search.height >= 40, `search box ${Math.round(search.height)} px tall`);
