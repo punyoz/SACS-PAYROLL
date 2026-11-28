@@ -48,8 +48,8 @@ export function UpcomingHolidaysCard({ refreshKey }) {
                 <li key={`${holiday.holiday_date}-${holiday.name}`} className="flex items-center gap-3 py-2.5">
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-gold/15 text-sm font-semibold text-gold-text tabular-nums">{day}</span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{holiday.name || "Holiday"}</p>
-                    <p className="truncate text-xs text-muted-foreground">{when} · {kind}</p>
+                    <p className="text-sm font-medium break-words">{holiday.name || "Holiday"}</p>
+                    <p className="text-xs break-words text-muted-foreground">{when} · {kind}</p>
                   </div>
                   <span className="shrink-0 text-xs text-muted-foreground">{away}</span>
                 </li>

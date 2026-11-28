@@ -10,6 +10,7 @@ import { DataTable } from "@/components/portal/data-table";
 import { StatusBadge } from "@/components/portal/status-badge";
 import { fetchJson } from "@/lib/portal/api";
 import { formatContactNumber } from "@/lib/portal/format";
+import { dateLabel } from "@/lib/portal/payroll-preview";
 import { EmployeeFormDialog } from "./employee-form-dialog";
 import { EmployeeImportDialog } from "./employee-import-dialog";
 import { SalaryChangeDialog } from "./salary-change-dialog";
@@ -168,7 +169,7 @@ export function EmployeesPage({ refreshKey }) {
       // Still loading the branch names: say so, never "Unknown branch" (2026-11-22).
       ? <Skeleton className="h-4 w-24" aria-busy="true" aria-label="Loading branch" />
       : branchName(e.branch_id) || "—"), searchValue: (e) => branchName(e.branch_id) },
-    { key: "date_hired", header: "Date hired", sortable: true, className: "whitespace-nowrap", cell: (e) => e.date_hired || "—" },
+    { key: "date_hired", header: "Date hired", sortable: true, className: "whitespace-nowrap", cell: (e) => (e.date_hired ? dateLabel(e.date_hired) : "—") },
     {
       key: "status",
       header: "Status",

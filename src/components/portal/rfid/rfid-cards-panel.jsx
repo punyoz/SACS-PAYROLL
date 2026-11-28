@@ -19,7 +19,6 @@ import { useUrlParam } from "@/components/portal/use-url-param";
 import { currentPageHref } from "@/lib/portal/navigate";
 import { fetchJson, hardNavigate, jsonBody } from "@/lib/portal/api";
 import { dateLabel, dateTime } from "@/lib/portal/payroll-preview";
-import { manilaDateKey } from "@/lib/portal/format";
 import { CARD_STATUS_LABELS, CARD_STATUS_TONES } from "@/lib/rfid/cards";
 import { cn } from "@/lib/utils";
 import { RFID_UID_LENGTH, RFID_UID_PATTERN } from "@/lib/input-limits";

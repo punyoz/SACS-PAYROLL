@@ -8,6 +8,7 @@ import { DataTable } from "@/components/portal/data-table";
 import { StatusBadge } from "@/components/portal/status-badge";
 import { usePortalSession } from "@/components/portal/session";
 import { apiFetch } from "@/lib/portal/api";
+import { dateLabel } from "@/lib/portal/payroll-preview";
 import { DateRangeFilter, defaultRange } from "@/components/portal/date-range-filter";
 
 /*
@@ -64,7 +65,7 @@ const COLUMNS = [
     className: "font-medium",
     cell: (r) => (
       <span className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-0.5">{r.date}</span>
+        <span className="mr-0.5 whitespace-nowrap">{dateLabel(r.date)}</span>
         <DayBadges row={r} />
       </span>
     ),

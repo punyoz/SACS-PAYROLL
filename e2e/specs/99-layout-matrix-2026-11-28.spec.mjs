@@ -55,7 +55,8 @@ function measure() {
   // Cut-off text: a leaf text element whose text is wider than its box, with no hover title.
   const textual = root.querySelectorAll("h1,h2,h3,h4,p,span,label,button,a,th,td,[data-slot=badge],[data-slot=select-value]");
   for (const el of textual) {
-    if (!visible(el) || el.closest("[data-slot=table-container],[data-radix-scroll-area-viewport],pre,textarea,[data-allow-cut]")) continue;
+    // .sr-only: the screen-reader copy of a value, hidden on purpose (1 px).
+    if (!visible(el) || el.closest(".sr-only,[data-slot=table-container],[data-radix-scroll-area-viewport],pre,textarea,[data-allow-cut]")) continue;
     if (el.children.length && [...el.children].some((c) => c.textContent.trim())) continue; // leaf text only
     const text = el.textContent.trim();
     if (!text) continue;
@@ -118,7 +119,7 @@ function measure() {
   // One primary button per card.
   for (const card of root.querySelectorAll("[data-slot=card]")) {
     if (!visible(card) || card.querySelector("[data-slot=card]")) continue;
-    const prim = [...card.querySelectorAll('[data-slot=button][data-variant="default"], [data-slot=button]:not([data-variant])')].filter((b) => visible(b) && !b.closest("table,[role=tablist],[data-slot=filter-bar]"));
+    const prim = [...card.querySelectorAll('[data-slot=button][data-variant="default"], [data-slot=button]:not([data-variant])')].filter((b) => visible(b) && !b.closest("table,[role=tablist],[data-slot=filter-bar]") && !/^Page \d+$/.test(b.getAttribute("aria-label") || ""));
     if (prim.length > 1) add("primary-buttons", `${prim.length} primary buttons in one card: ${prim.map((b) => b.textContent.trim()).join(" | ").slice(0, 120)}`, card.querySelector("[data-slot=card-title]"));
   }
   // Same-size buttons side by side.

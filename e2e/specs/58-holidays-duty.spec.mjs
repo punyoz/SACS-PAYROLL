@@ -52,7 +52,8 @@ test("holidays: badges, 0 required hours, and HR-only holiday duty", async ({ pa
     await main(page).getByRole("combobox", { name: "Date range" }).click();
     await page.getByRole("option", { name: "This month" }).click();
     await settle(page);
-    const row = main(page).getByRole("row", { name: new RegExp(NOV1) });
+    // The Date column reads "Nov 1, 2026" (2026-11-29: no ISO dates on screen).
+    const row = main(page).getByRole("row", { name: /Nov 1, 2026/ });
     await expect(row.getByText("Rest day", { exact: true })).toBeVisible();
     await expect(row.getByText(/Special non-working day: All Saints/)).toBeVisible();
   });
