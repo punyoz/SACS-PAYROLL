@@ -60,6 +60,7 @@ function measure() {
     const text = el.textContent.trim();
     if (!text) continue;
     const s = getComputedStyle(el);
+    if (s.display === "inline" || s.display === "contents") continue; // inline boxes report clientWidth 0
     const clipsX = s.overflowX !== "visible" || s.textOverflow === "ellipsis";
     if (clipsX && el.scrollWidth > el.clientWidth + 1 && !el.title && !el.closest("[title]")) add("cut-text", `"${text.slice(0, 60)}" cut (${el.scrollWidth}>${el.clientWidth}px)`, el);
     const box = el.getBoundingClientRect();
@@ -67,7 +68,7 @@ function measure() {
   }
 
   // Filter bars: same height, one top line per row.
-  for (const bar of root.querySelectorAll("[data-slot=filter-bar]")) {
+  for (const bar of root.querySelectorAll("[data-slot=filter-bar],[data-slot=table-toolbar]")) {
     if (!visible(bar)) continue;
     const controls = [...bar.querySelectorAll("input:not([type=checkbox]):not([type=hidden]),[data-slot=select-trigger],[data-slot=popover-trigger],[data-slot=button],button[role=combobox]")]
       .filter((c) => visible(c) && !c.closest("[data-slot=popover-content]") && !c.parentElement.closest("[data-slot=select-trigger],[data-slot=popover-trigger]"));

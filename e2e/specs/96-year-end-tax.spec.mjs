@@ -26,7 +26,12 @@ const AS_OF = "2026-10-29";
 // The day the test runs as: the server's (moved) today when travelling.
 const testToday = () => (needsTravel() ? `${AS_OF}, 10:00:00` : new Date().toLocaleString("en-CA", { timeZone: "Asia/Manila" }));
 const needsTravel = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }) > "2026-10-31";
-test.afterAll(async () => { if (TIME_TRAVEL) await travelHome(); });
+test.afterAll(async () => {
+  if (TIME_TRAVEL) await travelHome();
+  // Ana is separated for the final-pay step; later specs pay her, so she goes back to Active (even after a failure).
+  const ana = await profileByEmail(ACCOUNTS.employee.email);
+  psql(`update profiles set employee_status = 'Active', separated_on = null, separation_reason = null, payroll_hold = false, payroll_hold_reason = null where id = '${ana.id}';`);
+});
 import { localSupabase } from "../local-env.mjs";
 
 test.describe.configure({ mode: "serial" });
@@ -359,6 +364,12 @@ test("year-end tax: Super Admin annualizes and schedules, the Accountant's payro
     expect(preview.status, JSON.stringify(preview.data)).toBe(200);
     const saved = await api(page, "POST", "/api/accountant/final-pay", { employee_id: ana.id, release_on: testToday().slice(0, 10) });
     expect(saved.status, JSON.stringify(saved.data)).toBe(200);
+    // Final pay waits for HR approval (2026-11-20); the payslip is written when HR approves.
+    expect(saved.data.status).toBe("pending");
+    await as(page, "hr", "hr-payroll-approval");
+    const approved = await api(page, "PATCH", "/api/hr/final-pay-approvals", { id: saved.data.id, action: "approve" });
+    expect(approved.status, JSON.stringify(approved.data)).toBe(200);
+    await as(page, "accountant", "ac-final-pay");
     const [entry] = await rows(db().from("payroll_entries").select("id,net_pay,withholding_tax,payroll").eq("employee_id", ana.id).like("pay_period", "Final pay%"));
     const fp = entry.payroll.final_pay.breakdown;
     const fpTax = fp.deductions.filter((d) => d.kind === "withholding_tax").reduce((s, d) => s + d.amount, 0);
