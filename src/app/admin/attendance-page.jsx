@@ -36,7 +36,7 @@ export function AttendancePage({ refreshKey }) {
   const [day, setDay] = useUrlParam("adm_att_day", "all");
   const [search, setSearch] = React.useState("");
   const [q, setQ] = React.useState("");
-  const [paging, setPaging] = React.useState({ page: 1, pageSize: 25 });
+  const [paging, setPaging] = React.useState({ page: 1, pageSize: 10 });
   React.useEffect(() => {
     const timer = setTimeout(() => { setQ(search.trim()); setPaging((c) => ({ ...c, page: 1 })); }, 300);
     return () => clearTimeout(timer);

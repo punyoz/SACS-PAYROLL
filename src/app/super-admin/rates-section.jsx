@@ -607,7 +607,7 @@ export function RatesSection({ refreshKey, endpoint = "/api/admin/payroll-rates"
               rows={otherRates}
               rowKey={(r) => r.rate_type}
               loading={state.loading && !data}
-              paginate={false}
+              pageSize={10}
               searchPlaceholder="Search rates…"
               empty={{ title: "No payroll rates", icon: PercentIcon }}
               caption="Payroll rates"
@@ -631,7 +631,7 @@ export function RatesSection({ refreshKey, endpoint = "/api/admin/payroll-rates"
               loading={state.loading && !data}
               error={state.error && !data ? state.error : null}
               onRetry={load}
-              paginate={false}
+              pageSize={10}
               searchPlaceholder="Search branches…"
               empty={{ title: "No branches found", icon: BuildingIcon }}
               caption="Daily and hourly rate per branch"
