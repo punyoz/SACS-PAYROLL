@@ -60,6 +60,7 @@ function measure() {
     const text = el.textContent.trim();
     if (!text) continue;
     const s = getComputedStyle(el);
+    if (s.display === "inline" || s.display === "contents") continue; // inline boxes report clientWidth 0
     const clipsX = s.overflowX !== "visible" || s.textOverflow === "ellipsis";
     if (clipsX && el.scrollWidth > el.clientWidth + 1 && !el.title && !el.closest("[title]")) add("cut-text", `"${text.slice(0, 60)}" cut (${el.scrollWidth}>${el.clientWidth}px)`, el);
     const box = el.getBoundingClientRect();

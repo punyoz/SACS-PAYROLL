@@ -65,9 +65,11 @@ async function pickAny(page, trigger, where) {
       const again = page.locator("[data-radix-popper-content-wrapper]:visible").last();
       const chosen = again.locator("td[data-selected] button").first();
       if (await chosen.waitFor({ timeout: 4000 }).then(() => true, () => false)) {
+        // Hold this calendar: once it closes, "last visible popover" is an outer range popover, and Escape there cancels its draft.
+        const calendar2 = await again.locator('[data-slot="calendar"]').elementHandle();
         await chosen.click();
         expect(await crashed(page), `${where}: screen crashed after re-clicking ${iso}`).toBe(false);
-        if (await again.isVisible().catch(() => false)) await page.keyboard.press("Escape");
+        if (await calendar2.isVisible().catch(() => false)) await page.keyboard.press("Escape");
         if (await handle.isVisible().catch(() => false)) {
           expect((await handle.innerText()).trim(), `${where}: re-clicking ${iso} cleared ${id || "the field"}`).toContain(expected);
         }
@@ -210,7 +212,12 @@ test("date pickers: license expiry date saves and shows the same day after reope
     expect(await crashed(page), "crashed after picking the license expiry").toBe(false);
     await expect(dialog.locator("#emp-license-exp")).toContainText(label);
     await dialog.locator("#emp-license-reason").fill("E2E: date picker check");
-    await dialog.getByRole("button", { name: /Save license/ }).click();
+    // The save itself must succeed (the picker already shows the label, so the text alone proves nothing).
+    const [saved] = await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/api/hr/teacher-license") && r.request().method() !== "GET", { timeout: 30000 }),
+      dialog.getByRole("button", { name: /Save license/ }).click(),
+    ]);
+    expect(saved.status(), `license not saved: ${await saved.text().catch(() => "")}`).toBe(200);
     await expect(dialog.getByText(label), `not saved: ${await lastToast(page)}`).toBeVisible({ timeout: 30000 });
     await page.keyboard.press("Escape");
   });
