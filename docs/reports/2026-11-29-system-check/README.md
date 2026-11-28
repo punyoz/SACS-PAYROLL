@@ -8,7 +8,7 @@ Branch `fix/system-check-2026-11-28` (not merged, not deployed). Local stack onl
 |---|---|
 | Full browser suite (310 tests, 4.0 h) | 233 passed, 65 failed (30 = layout sweep findings, 35 triaged below), 9 skipped |
 | Rerun of the 35 on a fresh database | 28 passed; the rest order- or clock-dependent, rerun with their prerequisites |
-| Second / third pass (prerequisites in order, fixed tests) | all passed except the two RFID tap tests (clock: taps refused > 3 h before the 08:00 shift; rerun after 05:00) |
+| Second / third pass (prerequisites in order, fixed tests) | all passed; the two RFID tap tests (clock-dependent: taps refused > 3 h before the 08:00 shift) passed at 05:05 (2 / 2) |
 | Changed pages + Escape + phone toolbar, after fixes | 20 / 20 passed |
 | Smoke suite | 17 / 17 passed |
 | Unit tests | 1713 passed |
