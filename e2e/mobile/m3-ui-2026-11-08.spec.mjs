@@ -30,10 +30,12 @@ test("2026-11-08 on a phone: toolbars, dropdown sheets, toasts, rates, backup", 
     for (const [role, pageId] of [["super_admin", "sa-accounts"], ["super_admin", "sa-maintenance"], ["hr", "hr-employees"], ["hr", "hr-tenure"], ["accountant", "ac-monitoring"], ["admin", "adm-leaves"]]) {
       await as(page, role, pageId);
       await settle(page);
-      const bar = main(page).locator('[data-slot="table-toolbar"]:has([data-slot="table-toolbar-tools"])').first();
+      // The older table toolbar, or the shared filter bar (2026-11-24) where the page has moved to it.
+      const bar = main(page).locator('[data-slot="table-toolbar"]:has([data-slot="table-toolbar-tools"]), [data-slot="filter-bar"]:has(input[type="search"])').first();
       await bar.scrollIntoViewIfNeeded();
       const search = await bar.locator('input[type="search"]').boundingBox();
-      const tools = await bar.locator('[data-slot="table-toolbar-tools"]').boundingBox();
+      const isFilterBar = (await bar.getAttribute("data-slot")) === "filter-bar";
+      const tools = await bar.locator(isFilterBar ? '[data-slot="select-trigger"], [data-slot="popover-trigger"], button[role="combobox"]' : '[data-slot="table-toolbar-tools"]').first().boundingBox();
       const tab = await bar.locator('[role="tab"]').first().boundingBox();
       check(pageId, search.y + search.height <= tools.y + 1 && search.width >= W - 120, `search on top (${Math.round(search.width)} px wide), filters below`);
       check(pageId, !tab || tab.height >= 40, `tab target ${Math.round(tab?.height || 0)} px tall`);
