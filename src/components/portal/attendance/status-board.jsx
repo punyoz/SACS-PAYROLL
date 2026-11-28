@@ -61,7 +61,7 @@ export function AttendanceStatusBoard({
   const [branch, setBranch] = useUrlParam(`${urlKey}_branch`, "");
   const [search, setSearch] = React.useState("");
   const [q, setQ] = React.useState("");
-  const [paging, setPaging] = React.useState({ page: 1, pageSize: 25 });
+  const [paging, setPaging] = React.useState({ page: 1, pageSize: 10 });
   const [branches, setBranches] = React.useState([]);
   const [state, setState] = React.useState({ loading: true, error: null, logs: [], total: 0, counts: {}, days: [], blocked: [], canReview: false, scope: "" });
   const [queues, setQueues] = React.useState({ corrections: [], overtime: [], overtimeCanReview: false });
@@ -238,7 +238,7 @@ export function AttendanceStatusBoard({
         searchable={false}
         stickyHeader
         striped
-        pageSize={listTab ? paging.pageSize : 25}
+        pageSize={listTab ? paging.pageSize : 10}
         pageSizes={[10, 25, 50]}
         server={listTab ? { total: state.total, page: paging.page, pageSize: paging.pageSize, query: "", onChange: (next) => setPaging((c) => ({ page: next.page ?? c.page, pageSize: next.pageSize ?? c.pageSize })) } : null}
         empty={{ title: emptyText }}

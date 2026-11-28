@@ -316,9 +316,9 @@ export function ReportsPage() {
             : !report && !state.loading ? <EmptyState icon={FileTextIcon} title="No report generated yet" description="Select a period and choose Generate report." />
               : report?.type === "sheet" ? <PayrollSheet data={report.sheet} />
                 : report?.type === "holidays" ? (
-                  <DataTable columns={holidayColumns} rows={report.holiday?.rows || []} rowKey={(r, i) => `${r.date}-${r.employee_code}-${i}`} searchable={false} pageSize={25} empty={{ title: "No holiday work paid in this period" }} caption={title} minWidth={760} />
+                  <DataTable columns={holidayColumns} rows={report.holiday?.rows || []} rowKey={(r, i) => `${r.date}-${r.employee_code}-${i}`} searchable={false} pageSize={10} empty={{ title: "No holiday work paid in this period" }} caption={title} minWidth={760} />
                 ) : (
-                  <DataTable columns={recordColumns} rows={report?.rows || []} loading={state.loading} searchPlaceholder="Search employee…" pageSize={25} empty={{ title: "No records for selected period" }} caption={title} minWidth={760} />
+                  <DataTable columns={recordColumns} rows={report?.rows || []} loading={state.loading} searchPlaceholder="Search employee…" pageSize={10} empty={{ title: "No records for selected period" }} caption={title} minWidth={760} />
                 )}
         </CardContent>
       </Card>

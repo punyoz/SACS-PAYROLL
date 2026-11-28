@@ -81,7 +81,7 @@ export function BranchReportsPage({ refreshKey }) {
               { key: "attendance_rate", header: "Attendance", align: "right", className: "tabular-nums", cell: (m) => `${m.attendance_rate}%` },
               { key: "late", header: "Late days", align: "right", className: "tabular-nums" },
               { key: "late_minutes", header: "Late minutes", align: "right", className: "tabular-nums" },
-            ]} rows={data?.months || []} loading={view.first} searchable={false} pageSize={12} empty={{ title: "No attendance in this range", icon: TrendingUpIcon }} caption="Lateness by month" />
+            ]} rows={data?.months || []} loading={view.first} searchable={false} pageSize={10} empty={{ title: "No attendance in this range", icon: TrendingUpIcon }} caption="Lateness by month" />
           </CardContent>
         </Card>
         <Card className="min-w-0 shadow-xs">

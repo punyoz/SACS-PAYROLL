@@ -60,7 +60,7 @@ function RatesCard({ data }) {
         <CardDescription>The employee share of each contribution and its limits. Payroll uses the value in force on the pay period&apos;s first day.</CardDescription>
       </CardHeader>
       <CardContent>
-        <DataTable columns={columns} rows={data?.rates || []} rowKey={(r) => r.rate_type} loading={!data} pageSize={20}
+        <DataTable columns={columns} rows={data?.rates || []} rowKey={(r) => r.rate_type} loading={!data} pageSize={10}
           searchPlaceholder="Search rate…" caption="Government contribution rates" minWidth={760}
           empty={{ title: "No rates", icon: LandmarkIcon }} />
       </CardContent>

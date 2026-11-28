@@ -254,7 +254,7 @@ export function RfidCardsPanel({ refreshKey, terminal = false, children = null }
                 <DialogDescription>{titles[dialog.kind][1]}</DialogDescription>
               </DialogHeader>
               {dialog.kind === "history" ? (
-                <DataTable columns={historyColumns.filter((c) => c.key !== "employee_name")} rows={events} pageSize={8} searchable={false}
+                <DataTable columns={historyColumns.filter((c) => c.key !== "employee_name")} rows={events} pageSize={10} searchable={false}
                   caption="This card's history" minWidth={640} empty={{ title: "No actions", icon: HistoryIcon }} />
               ) : (
                 <div className="grid gap-3">

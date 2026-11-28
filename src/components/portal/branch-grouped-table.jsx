@@ -25,7 +25,7 @@ export function BranchGroupedTable({
   groupLabel,
   search,
   searchPlaceholder = "Search…",
-  pageSize = 20,
+  pageSize = 10,
   loading = false,
   error = null,
   onRetry,
