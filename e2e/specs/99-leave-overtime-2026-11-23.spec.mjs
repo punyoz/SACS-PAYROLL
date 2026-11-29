@@ -2,10 +2,11 @@
 // Accountant: the sidebar label, balances at the top, one New request button
 // with the type chosen, Leave / Half day / Overtime tabs with pending counts,
 // and the old address opening the right tab. Screenshots for the review go to
-// docs/reports/leave-overtime/.
+// test-results/report-shots/leave-overtime/ (REPORT_SHOTS=1: docs/reports/leave-overtime/).
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test, expect } from "../support/test.mjs";
+import { reportDir } from "../support/report-dir.mjs";
 import { as } from "../support/auth.mjs";
 import { step } from "../support/banner.mjs";
 import { main, settle } from "../support/portal.mjs";
@@ -13,7 +14,7 @@ import { api, manilaDay, newRequest, requestTab } from "../support/flow.mjs";
 import { db, profileByEmail } from "../support/db.mjs";
 import { ACCOUNTS } from "../accounts.mjs";
 
-const OUT = join(process.cwd(), "docs", "reports", "leave-overtime");
+const OUT = reportDir("leave-overtime");
 mkdirSync(OUT, { recursive: true });
 
 const weekday = (n) => {

@@ -5,11 +5,12 @@
 // Plants a fake branch and a fake employee "Gina Proof" (₱30,000) with taps on every working day. Through the
 // real screens: HR encodes an SSS salary loan (the form) and a Pag-IBIG multi-purpose loan; the Accountant files
 // a ₱3,000 cash advance (the form shows the salary limit) and HR approves it; Nov 1-15 and (on Dec 1) Nov 16-30
-// are processed, submitted and approved. Screenshots go to docs/reports/government-loans-2026-11-25/.
+// are processed, submitted and approved. Screenshots go to test-results/report-shots/government-loans-2026-11-25/ (REPORT_SHOTS=1: docs/reports/).
 // Everything planted is removed at the end (PROOF_KEEP=1 keeps it).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, expect } from "../support/test.mjs";
+import { reportDir } from "../support/report-dir.mjs";
 import { as } from "../support/auth.mjs";
 import { main, settle } from "../support/portal.mjs";
 import { confirm, writeRemark } from "../support/flow.mjs";
@@ -17,7 +18,7 @@ import { db, plantOtp, psql, rows } from "../support/db.mjs";
 import { TEST_OTP } from "../accounts.mjs";
 import { travelHome, travelTo } from "../support/time-travel.mjs";
 
-const OUT = join(process.cwd(), "docs", "reports", "government-loans-2026-11-25");
+const OUT = reportDir("government-loans-2026-11-25");
 const BRANCH = "Loans Proof Branch";
 const FIRST = "November 1-15, 2026";
 const SECOND = "November 16-30, 2026";
