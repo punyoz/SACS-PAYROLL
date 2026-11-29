@@ -184,10 +184,12 @@ function HrScreens() {
   const [pendingRuns, reloadPending] = usePendingRunCount(can("payroll_run_approval"));
   // Final pay waiting for HR (the sidebar badge).
   const [pendingFinalPay, setPendingFinalPay] = React.useState(0);
+  // On the boolean, not `can`: `can` changes once permissions load, which fetched the badge twice.
+  const canApproveRuns = can("payroll_run_approval");
   const reloadFinalPay = React.useCallback(() => {
-    if (!can("payroll_run_approval")) return;
+    if (!canApproveRuns) return;
     fetchJson("/api/hr/final-pay-approvals?count=1").then((d) => setPendingFinalPay(Number(d?.pending) || 0)).catch(() => null);
-  }, [can]);
+  }, [canApproveRuns]);
   React.useEffect(() => { reloadFinalPay(); }, [reloadFinalPay, refreshKey]);
 
   const allowed = (id) => {
