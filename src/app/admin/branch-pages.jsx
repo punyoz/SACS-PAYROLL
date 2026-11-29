@@ -46,7 +46,7 @@ export function PayrollSummaryPage({ refreshKey }) {
             { key: "total_deductions", header: "Total deductions", align: "right", className: "tabular-nums", cell: (p) => money(p.total_deductions) },
             { key: "total_net", header: "Total net", align: "right", className: "tabular-nums font-medium", cell: (p) => money(p.total_net) },
             { key: "approved_at", header: "Approved by HR", cell: (p) => <div className="text-xs"><p>{p.approved_by || "HR"}</p><p className="text-muted-foreground">{p.approved_at ? dateTime(p.approved_at) : ""}</p></div> },
-          ]} rows={periods} loading={view.first} error={view.error} onRetry={view.load} pageSize={12} searchable={false}
+          ]} rows={periods} loading={view.first} error={view.error} onRetry={view.load} pageSize={10} searchable={false}
             empty={{ title: "No approved payroll yet", description: "A period appears here once HR approves the branch's run.", icon: BanknoteIcon }} caption="Branch payroll summary" minWidth={820} />
         </CardContent>
       </Card>

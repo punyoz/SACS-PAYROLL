@@ -18,7 +18,7 @@ import { usePortalSession } from "@/components/portal/session";
 import { useUrlParam } from "@/components/portal/use-url-param";
 import { currentPageHref } from "@/lib/portal/navigate";
 import { fetchJson, hardNavigate, jsonBody } from "@/lib/portal/api";
-import { dateTime } from "@/lib/portal/payroll-preview";
+import { dateLabel, dateTime } from "@/lib/portal/payroll-preview";
 import { CARD_STATUS_LABELS, CARD_STATUS_TONES } from "@/lib/rfid/cards";
 import { cn } from "@/lib/utils";
 import { RFID_UID_LENGTH, RFID_UID_PATTERN } from "@/lib/input-limits";
@@ -162,7 +162,7 @@ export function RfidCardsPanel({ refreshKey, terminal = false, children = null }
     { key: "action_label", header: "Action", cell: (e) => <StatusBadge tone={e.action === "registered" || e.action === "reactivated" ? "success" : e.action === "marked_lost" ? "danger" : e.action === "replaced" ? "gold" : e.action === "lost_report_removed" ? "info" : "muted"} dot={false}>{e.action_label}</StatusBadge>, searchValue: (e) => e.action_label },
     { key: "change", header: "Status", className: "text-xs whitespace-nowrap", cell: (e) => (e.from_status ? `${e.from_status} → ${e.to_status}` : e.to_status) },
     { key: "actor", header: "By", className: "text-xs whitespace-nowrap", cell: (e) => `${e.actor_name} · ${e.actor_role}`, searchValue: (e) => e.actor_name },
-    { key: "effective_on", header: "Effective", className: "text-xs whitespace-nowrap tabular-nums", cell: (e) => e.effective_on || <span className="text-muted-foreground">{String(e.created_at || "").slice(0, 10)}</span> },
+    { key: "effective_on", header: "Effective", className: "text-xs whitespace-nowrap tabular-nums", cell: (e) => e.effective_on ? dateLabel(e.effective_on) : e.created_at ? <span className="text-muted-foreground">{dateLabel(manilaDateKey(new Date(e.created_at)))}</span> : "—" },
     { key: "reason", header: "Why", cell: (e) => <p className="max-w-64 text-xs whitespace-normal text-muted-foreground">{e.reason || "—"}</p> },
   ];
 
@@ -254,7 +254,7 @@ export function RfidCardsPanel({ refreshKey, terminal = false, children = null }
                 <DialogDescription>{titles[dialog.kind][1]}</DialogDescription>
               </DialogHeader>
               {dialog.kind === "history" ? (
-                <DataTable columns={historyColumns.filter((c) => c.key !== "employee_name")} rows={events} pageSize={8} searchable={false}
+                <DataTable columns={historyColumns.filter((c) => c.key !== "employee_name")} rows={events} pageSize={10} searchable={false}
                   caption="This card's history" minWidth={640} empty={{ title: "No actions", icon: HistoryIcon }} />
               ) : (
                 <div className="grid gap-3">

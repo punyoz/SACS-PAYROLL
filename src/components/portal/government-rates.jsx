@@ -37,9 +37,9 @@ function RatesCard({ data }) {
       key: "label", header: "Rate", className: "min-w-56 whitespace-normal", searchValue: (r) => `${r.label} ${r.hint || ""}`,
       cell: (r) => <div><p className="font-medium">{r.label}</p>{r.hint ? <p className="text-xs text-muted-foreground">{r.hint}</p> : null}</div>,
     },
-    { key: "current", header: "This period", className: "whitespace-nowrap tabular-nums", cell: (r) => rateDisplay(r, r.current) },
+    { key: "current", header: "This period", align: "right", className: "whitespace-nowrap tabular-nums", cell: (r) => rateDisplay(r, r.current) },
     {
-      key: "next", header: "Next period", className: "whitespace-nowrap tabular-nums",
+      key: "next", header: "Next period", align: "right", className: "whitespace-nowrap tabular-nums",
       cell: (r) => <span className={cn(Number(r.next_period) !== Number(r.current) && "font-semibold text-warning")}>{rateDisplay(r, r.next_period)}</span>,
     },
     {
@@ -60,7 +60,7 @@ function RatesCard({ data }) {
         <CardDescription>The employee share of each contribution and its limits. Payroll uses the value in force on the pay period&apos;s first day.</CardDescription>
       </CardHeader>
       <CardContent>
-        <DataTable columns={columns} rows={data?.rates || []} rowKey={(r) => r.rate_type} loading={!data} pageSize={20}
+        <DataTable columns={columns} rows={data?.rates || []} rowKey={(r) => r.rate_type} loading={!data} pageSize={10}
           searchPlaceholder="Search rate…" caption="Government contribution rates" minWidth={760}
           empty={{ title: "No rates", icon: LandmarkIcon }} />
       </CardContent>
@@ -152,12 +152,12 @@ function MscCard({ data }) {
           <div className="max-h-96 overflow-auto rounded-md border">
             <Table className="sm:min-w-120">
               <TableCaption className="sr-only">SSS salary credit brackets</TableCaption>
-              <TableHeader><TableRow><TableHead>Monthly salary</TableHead><TableHead>Salary credit</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Monthly salary</TableHead><TableHead className="text-right">Salary credit</TableHead></TableRow></TableHeader>
               <TableBody>
                 {rows.map((row, index) => (
                   <TableRow key={row.salary_from}>
                     <TableCell className="tabular-nums">{rows[index + 1] ? `${peso(row.salary_from)} – ${peso(rows[index + 1].salary_from - 0.01)}` : `${peso(row.salary_from)} and above`}</TableCell>
-                    <TableCell className="tabular-nums">{peso(row.msc)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{peso(row.msc)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

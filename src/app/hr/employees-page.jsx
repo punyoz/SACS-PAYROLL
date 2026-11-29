@@ -10,6 +10,7 @@ import { DataTable } from "@/components/portal/data-table";
 import { StatusBadge } from "@/components/portal/status-badge";
 import { fetchJson } from "@/lib/portal/api";
 import { formatContactNumber } from "@/lib/portal/format";
+import { dateLabel } from "@/lib/portal/payroll-preview";
 import { EmployeeFormDialog } from "./employee-form-dialog";
 import { EmployeeImportDialog } from "./employee-import-dialog";
 import { SalaryChangeDialog } from "./salary-change-dialog";
@@ -85,7 +86,7 @@ export function EmployeesPage({ refreshKey }) {
   const load = React.useCallback(async () => {
     setState((current) => ({ ...current, loading: !current.employees.length, error: null }));
     try {
-      const data = await fetchJson("/api/hr/employees?archived=true");
+      const data = await fetchJson("/api/hr/employees?archived=true&include_self=1");
       setState({ loading: false, error: null, employees: data.employees || [] });
     } catch (error) {
       setState((current) => ({ ...current, loading: false, error: error.message || "Failed to load employees." }));
@@ -168,7 +169,7 @@ export function EmployeesPage({ refreshKey }) {
       // Still loading the branch names: say so, never "Unknown branch" (2026-11-22).
       ? <Skeleton className="h-4 w-24" aria-busy="true" aria-label="Loading branch" />
       : branchName(e.branch_id) || "—"), searchValue: (e) => branchName(e.branch_id) },
-    { key: "date_hired", header: "Date hired", sortable: true, className: "whitespace-nowrap", cell: (e) => e.date_hired || "—" },
+    { key: "date_hired", header: "Date hired", sortable: true, className: "whitespace-nowrap", cell: (e) => (e.date_hired ? dateLabel(e.date_hired) : "—") },
     {
       key: "status",
       header: "Status",
@@ -179,14 +180,15 @@ export function EmployeesPage({ refreshKey }) {
     { key: "email", header: "Email", className: "text-xs text-muted-foreground", cell: (e) => e.email || "—", searchValue: (e) => e.email },
     {
       key: "edit", header: <span className="sr-only">Edit</span>, align: "right",
-      cell: (e) => (
+      // Your own row: listed, not edited (another HR or the Super Admin does that; the server refuses too).
+      cell: (e) => (e.is_self ? <span className="whitespace-nowrap text-xs text-muted-foreground">Your account</span> : (
         <div className="flex justify-end gap-1.5">
           {/* A raise (or any salary change) has its own flow: the month it starts and a reason. */}
           {!e.archived && ["employee", "accountant", "hr"].includes(String(e.role || "employee").toLowerCase())
             ? <Button variant="outline" size="sm" onClick={() => setSalaryFor(e)}>Salary</Button> : null}
           <Button variant="outline" size="sm" onClick={() => setDialog({ mode: "edit", employee: e })}>Edit</Button>
         </div>
-      ),
+      )),
     },
   ], [branchName, branchesLoaded, licenses]);
 

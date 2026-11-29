@@ -113,13 +113,16 @@ export async function GET(request) {
     const supabase = getAdminClient();
     const url = new URL(request.url);
     const includeArchived = url.searchParams.get("archived") === "true";
+    // User Management lists the HR officer too (2026-11-29), read-only, so it matches the
+    // dashboard's "Total employees" (which counts the viewer). Other pickers leave it out.
+    const self = guard.role === "hr" && url.searchParams.get("include_self") === "1" ? guard.userId : null;
 
     const usersResult = await listUsersCached(supabase);
     if (usersResult.error) throw new Error(usersResult.error.message);
 
     const employeeUsers = (usersResult.data.users || []).filter((u) => {
       const role = String(u.user_metadata?.role || "employee").toLowerCase();
-      return isOnPayroll(u) && (MANAGED_ROLES.includes(role) || (guard.role === "hr" && PEER_ROLES.includes(role) && u.id !== guard.userId));
+      return isOnPayroll(u) && (MANAGED_ROLES.includes(role) || (guard.role === "hr" && PEER_ROLES.includes(role) && u.id !== guard.userId) || (self && u.id === self));
     });
 
     const userIds = employeeUsers.map((u) => u.id);
@@ -136,7 +139,7 @@ export async function GET(request) {
       (profiles || []).forEach((p) => profileMap.set(p.id, p));
     }
 
-    let employees = employeeUsers.map((u) => shapeEmployee(u, profileMap.get(u.id)));
+    let employees = employeeUsers.map((u) => ({ ...shapeEmployee(u, profileMap.get(u.id)), ...(u.id === self ? { is_self: true } : {}) }));
 
     if (!includeArchived) {
       employees = employees.filter((e) => !e.archived);

@@ -152,14 +152,15 @@ test("override: Super Admin only, reason required, logged on its own, downstream
     const slip = res.data.payslips.find((p) => p.period_label === PERIOD);
     const after = await rows(db().from("payroll_entries").select("net_pay").eq("id", before.id).single());
     expect(Number(slip.net_pay)).toBe(Number(after.net_pay));
-    // Told, with the old and new net pay and the reason (20261029050000).
+    // Told, with the reason (20261029050000); amounts stripped since 2026-11-09.
     const notes = (await api(page, "GET", "/api/notifications")).data.notifications || [];
     const note = notes.find((n) => n.kind === "payslip_corrected");
     expect(note, "the employee was notified of the correction").toBeTruthy();
     expect(note).toMatchObject({ link_page: "emp-payslips", title: `Your ${PERIOD} payslip was corrected` });
     expect(note.body).toContain(REASON);
-    expect(note.body).toContain(Number(before.net_pay).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-    expect(note.body).toContain(Number(after.net_pay).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+    // No amounts in notifications (decision 2026-11-09): the net pay change is named, the figures are on the payslip.
+    expect(note.body).toContain("Net pay: an amount → an amount");
+    for (const n of [before.net_pay, after.net_pay]) expect(note.body).not.toContain(Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
   });
 
   await step(page, "Super Admin > Audit & Monitoring > Payslip overrides shows it", async () => {

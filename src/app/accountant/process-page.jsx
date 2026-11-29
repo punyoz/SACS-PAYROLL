@@ -654,13 +654,13 @@ function BatchCard({ onNavigate, onEdit }) {
   const earlyBirdWinner = data?.early_bird?.winner || null;
   const who = (row) => (
     <div className="min-w-0">
-      <p className="flex min-w-0 items-center gap-1.5 font-medium"><span className="truncate">{row.employee.full_name}</span>
+      <p className="flex min-w-0 items-center gap-1.5 font-medium"><span className="truncate" title={row.employee.full_name}>{row.employee.full_name}</span>
         {earlyBirdWinner && String(earlyBirdWinner.employee_id) === String(row.employee.id) ? (
           <span title={`Early Bird: ${earlyBirdWinner.early_count} early time-ins; ${money(earlyBirdWinner.amount)} on the payslip as its own line`} data-testid="early-bird-tag"
             className="shrink-0 rounded-full border border-success/40 bg-success/10 px-1.5 text-[10px] font-medium text-success">Early Bird {money(earlyBirdWinner.amount)}</span>
         ) : null}
       </p>
-      <p className="truncate text-[11px] text-muted-foreground">{[row.employee.employee_id, row.employee.employee_type, row.employee.employment_status].filter(Boolean).join(" · ")}</p>
+      <p className="text-[11px] break-words text-muted-foreground">{[row.employee.employee_id, row.employee.employee_type, row.employee.employment_status].filter(Boolean).join(" · ")}</p>
     </div>
   );
   const attendanceCell = (row) => (

@@ -45,7 +45,7 @@ export function GroupedAttendanceTable({
   loading = false,
   error = null,
   onRetry,
-  pageSize = 20,
+  pageSize = 10,
   empty = "No attendance records.",
   caption,
   minWidth = 900,

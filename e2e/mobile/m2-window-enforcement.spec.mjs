@@ -59,7 +59,8 @@ test("phone: processing window switch OFF -> banners on every page -> ON again",
       monitor.at(`Phone > ${label} (OFF)`);
       await as(page, role, pageId);
       await settle(page);
-      await expect(banner(page).first()).toContainText(BANNER);
+      // Process Payroll shows the small "Testing mode" badge (details behind ⓘ, 2026-11-26); Payroll Approval the full banner.
+      await expect(banner(page).first()).toContainText(pageId === "ac-process" ? "Testing mode" : BANNER);
       expect(await pageOverflow(page), `${label} fits the phone`).toBeLessThanOrEqual(1);
     });
   }

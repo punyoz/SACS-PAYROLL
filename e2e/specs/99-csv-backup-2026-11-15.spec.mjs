@@ -124,6 +124,7 @@ test("2026-11-15: Super Admin CSV backup", async ({ page, monitor }) => {
   const employee3 = await profileByEmail(ACCOUNTS.employee3.email);
   const original = psql(`select coalesce(full_name,'') || '|' || coalesce(address,'') || '|' || coalesce(cp_number,'') from profiles where id = '${employee3.id}'`);
 
+  try {
   await step(page, "Setup: test values and 3 paid payslips per branch with stale amount columns (local only)", async () => {
     // A name that looks like a formula, ₱ and ñ, a leading zero.
     psql(`update profiles set full_name = '=1+1', address = 'Brgy. Santo Niño, ₱ test', cp_number = '09170000001', is_demo = true where id = '${employee3.id}'`);
@@ -142,7 +143,7 @@ test("2026-11-15: Super Admin CSV backup", async ({ page, monitor }) => {
     check("Setup", count("select count(*) from payroll_entries where payslip_no like 'E2E-CSV-%'") >= 3, "test payslips in place");
   });
 
-  try {
+  // (the try starts before Setup: a failed setup still restores the name)
     await step(page, "Only the Super Admin, on every download endpoint", async () => {
       for (const role of ["accountant", "hr", "admin", "employee"]) {
         await as(page, role);

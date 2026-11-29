@@ -132,7 +132,7 @@ export function RemarkPresetsCard({ refreshKey = 0 }) {
           </Select>
         </div>
         <DataTable columns={columns} rows={rows} loading={state.loading} error={state.error} onRetry={load} rowKey={(p) => p.id}
-          searchPlaceholder="Search remarks…" caption="Preset remarks" minWidth={760} empty={{ title: "No preset remarks" }} pageSize={25} />
+          searchPlaceholder="Search remarks…" caption="Preset remarks" minWidth={760} empty={{ title: "No preset remarks" }} pageSize={10} />
       </CardContent>
     </Card>
   );
