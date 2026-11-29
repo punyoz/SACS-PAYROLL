@@ -7,7 +7,7 @@ import { test, expect } from "../support/test.mjs";
 import { as, loginThroughUi, signOutLocally, ROLE_LABEL } from "../support/auth.mjs";
 import { step } from "../support/banner.mjs";
 import { PAGES, main, navTo, settle, pageOverflow } from "../support/portal.mjs";
-import { choose, confirm, manilaDay, pickDate, refresh, newRequest } from "../support/flow.mjs";
+import { api, choose, confirm, manilaDay, pickDate, refresh, newRequest } from "../support/flow.mjs";
 import { db, profileByEmail, rows } from "../support/db.mjs";
 import { ACCOUNTS, ROLES } from "../accounts.mjs";
 
@@ -76,10 +76,17 @@ test("phone: Employee files a leave; HR rejects it from the phone; Employee sees
 test("phone: Employee reads the approved payslip; Accountant and HR payroll screens work", async ({ page, monitor }) => {
   await step(page, "Phone > Employee > Payslips > the latest approved payslip with its lines", async () => {
     monitor.at("Phone > Employee > Payslips");
-    // Needs the desktop run's approved payslip: say so instead of a text mismatch when run on its own.
+    // Self-contained: without the desktop run's approved payslip, the Accountant computes Ana's October 1-15
+    // draft (the real payroll API) and it is marked paid, as HR's approval would (as in 99-approval-flow).
     const ana = await profileByEmail(ACCOUNTS.employee.email);
-    const paid = await rows(db().from("payroll_entries").select("id").eq("employee_id", ana.id).in("status", ["approved", "paid"]));
-    expect(paid.length, "Ana has no approved payslip: run after e2e/specs/20-payroll-flow (the desktop run)").toBeGreaterThan(0);
+    const paid = await rows(db().from("payroll_entries").select("id").eq("employee_id", ana.id).eq("status", "paid"));
+    if (!paid.length) {
+      const PERIOD = "October 1-15, 2026";
+      await as(page, "accountant", "ac-process");
+      const res = await api(page, "POST", "/api/accountant/payroll", { action: "save_draft", employee_id: ana.id, pay_period: PERIOD });
+      expect(res.status, `save_draft: ${JSON.stringify(res.data).slice(0, 300)}`).toBe(200);
+      expect((await db().from("payroll_entries").update({ status: "paid" }).eq("employee_id", ana.id).eq("pay_period", PERIOD).eq("status", "draft")).error).toBeNull();
+    }
     await as(page, "employee", "emp-payslips");
     await settle(page);
     const text = await main(page).innerText();
