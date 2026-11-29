@@ -222,7 +222,8 @@ describe("leave: the Admin views, HR decides (2026-11-24)", () => {
     expect((await file(who.adminA, { kind: "leave_endorsement", ref_id: "lr-a", decision: "endorse", note: "Has a medical certificate" })).status).toBe(409);
     expect(table("branch_admin_requests")).toHaveLength(0);
     const before = await view(who.adminA, "view=leaves");
-    expect(before.body.leaves[0]).toMatchObject({ id: "lr-a", pending: true, recommendation: null });
+    expect(before.body.leaves[0]).toMatchObject({ id: "lr-a", pending: true });
+    expect(before.body.leaves[0]).not.toHaveProperty("recommendation"); // no Admin recommendation (removed 2026-11-29)
     const decided = await json(leaves.PATCH(req(who.hr, "/api/hr/leave-requests", "PATCH", { id: "lr-a", action: "approve" })));
     expect(decided.status).toBe(200);
     const after = await view(who.adminA, "view=leaves");
@@ -352,8 +353,11 @@ describe("incentive recommendation", () => {
 
 describe("attendance issues are flagged by the system (2026-11-24)", () => {
   it("an Admin cannot file a manual attendance flag, even on their own branch; the page has no Note / Object (view only), only the message thread", async () => {
-    const route = readSource("src/app/api/admin/branch-oversight/route.js");
-    expect(route).toMatch(/if \(kind === "attendance_flag"\) return bad\("Attendance issues are flagged automatically/);
+    // Refused by the server on the Admin's own branch too (the Admin files only incidents, incentives and RFID issues); nothing is written.
+    const manual = await file(who.adminA, { kind: "attendance_flag", ref_id: LOG_A, note: "Wrong time" });
+    expect(manual.status).toBe(409);
+    expect(manual.body.error).toMatch(/sends it straight to HR/);
+    expect(table("branch_admin_requests")).toHaveLength(0);
     const page = readSource("src/app/admin/attendance-page.jsx");
     expect(page).not.toContain("Flag issue</Button>");
     expect(page).not.toContain("title={`Flag issue");

@@ -28,7 +28,7 @@ export function DashboardPage({ refreshKey, onSummary, onNavigate }) {
   React.useEffect(() => {
     if (!data || !onSummary) return;
     onSummary([
-      { title: `${data.pending_leave_count} leave request${data.pending_leave_count === 1 ? "" : "s"} waiting for HR`, description: "Give your recommendation under Leave Recommendations." },
+      { title: `${data.pending_leave_count} leave request${data.pending_leave_count === 1 ? "" : "s"} waiting for HR`, description: "See them under Leave Requests. HR decides." },
       { title: `${data.not_tapped.length} not tapped in yet today`, description: data.rest_day ? `Today: ${data.rest_day}` : "See Branch Attendance." },
     ]);
   }, [data, onSummary]);
@@ -83,8 +83,8 @@ export function DashboardPage({ refreshKey, onSummary, onNavigate }) {
         <Card className="min-w-0 shadow-xs">
           <CardHeader>
             <CardTitle>Leave waiting for HR</CardTitle>
-            <CardDescription>Recommend each one; HR decides.</CardDescription>
-            <CardAction><Button variant="ghost" size="sm" onClick={() => onNavigate?.("adm-leaves")}>Leave Recommendations</Button></CardAction>
+            <CardDescription>HR decides each one.</CardDescription>
+            <CardAction><Button variant="ghost" size="sm" onClick={() => onNavigate?.("adm-leaves")}>Leave Requests</Button></CardAction>
           </CardHeader>
           <CardContent>
             {!data?.pending_leaves?.length ? <EmptyState icon={CalendarDaysIcon} title="No pending leave" /> : (

@@ -62,10 +62,10 @@ test("leave: employee files → admin sees it view-only → HR approves → empl
     expect(JSON.stringify(res.data).length, "the response is small without the proof").toBeLessThan(100_000);
   });
 
-  await step(page, "Admin > Leave Recommendations > view only: the system's check, no Recommend button", async () => {
+  await step(page, "Admin > Leave Requests > view only: the system's check, no Recommend button", async () => {
     // 8f4d052: Admin leave is view-only; the system checks each request and
     // sends it straight to HR, HR decides.
-    monitor.at("Admin > Leave Recommendations");
+    monitor.at("Admin > Leave Requests");
     await as(page, "admin", "adm-leaves");
     const row = main(page).locator("tr", { hasText: "Ana" }).filter({ hasText: REASON }).first();
     await expect(row).toBeVisible();
@@ -117,8 +117,8 @@ test("leave: employee files → admin sees it view-only → HR approves → empl
     await expect(main(page).locator("li", { hasText: REASON }), "the decided request left the pending list").toHaveCount(0);
   });
 
-  await step(page, "Admin > Leave Recommendations > Decided tab shows Approved", async () => {
-    monitor.at("Admin > Leave Recommendations (decided)");
+  await step(page, "Admin > Leave Requests > Decided tab shows Approved", async () => {
+    monitor.at("Admin > Leave Requests (decided)");
     await as(page, "admin", "adm-leaves");
     await page.getByRole("tab", { name: "Decided" }).click();
     await settle(page);

@@ -14,7 +14,7 @@ export const PAGES = {
   ],
   admin: [
     ["adm-dashboard", "Dashboard"], ["adm-attendance", "Branch Attendance"], ["adm-overtime", "Overtime & Substitute"],
-    ["adm-leaves", "Leave Recommendations"], ["adm-transfers", "Transfer Endorsements"], ["adm-incentives", "Incentive Recommendations"],
+    ["adm-leaves", "Leave Requests"], ["adm-transfers", "Transfer Requests"], ["adm-incentives", "Incentive Recommendations"],
     ["adm-schedules", "Schedule Requests"], ["adm-incidents", "Incident & AWOL Reports"],
     ["adm-announcements", "Announcements"], ["adm-payroll", "Payroll Summary"], ["adm-branch-reports", "Branch Reports"],
     ["adm-maintenance", "RFID Terminal & Cards"], ["adm-profile", "Profile"],

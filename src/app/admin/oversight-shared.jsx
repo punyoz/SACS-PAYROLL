@@ -125,25 +125,23 @@ export function FiledCell({ request }) {
  * `fileKind` (2026-11-24): what the Admin files (incident_report, incentive_endorsement, rfid_issue) takes a preset
  * remark of its own (decision "file"; "Other (write your own)" + optional text), editable in Settings > Preset Remarks.
  */
-export function FileDialog({ open, onOpenChange, title, description, fields, employees = [], initial = {}, submitLabel = "Send to HR", decisions = null, remarkType = "branch_request", fileKind = null, onSubmit }) {
+export function FileDialog({ open, onOpenChange, title, description, fields, employees = [], initial = {}, submitLabel = "Send to HR", remarkType = "branch_request", fileKind = null, onSubmit }) {
   const [values, setValues] = React.useState(initial);
-  // Part H: an endorsement's answer (Endorse / Not endorse) and its preset remark.
-  const [answer, setAnswer] = React.useState("endorse");
+  // Part H: a filing's preset remark.
   const [remark, setRemark] = React.useState(EMPTY_REMARK);
   const [error, setError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
-  React.useEffect(() => { if (open) { setValues(initial); setAnswer("endorse"); setRemark(EMPTY_REMARK); setError(""); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => { if (open) { setValues(initial); setRemark(EMPTY_REMARK); setError(""); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (id, v) => setValues((c) => ({ ...c, [id]: v }));
-  const remarkDecision = answer === "not_endorse" ? "object" : "endorse";
 
-  async function submit(decision) {
-    if (decisions || fileKind) {
-      const problem = remarkProblem(remark, decisions ? remarkDecision : "file", true);
+  async function submit() {
+    if (fileKind) {
+      const problem = remarkProblem(remark, "file", true);
       if (problem) { setError(problem); return; }
     } else if (!String(values.note || "").trim()) { setError("Write a remark for HR."); return; }
     setBusy(true); setError("");
     try {
-      await onSubmit({ ...values, decision, ...(decisions || fileKind ? { remark } : {}) });
+      await onSubmit({ ...values, ...(fileKind ? { remark } : {}) });
       onOpenChange(false);
     } catch (err) {
       setError(err.message || "Not sent.");
@@ -188,21 +186,7 @@ export function FileDialog({ open, onOpenChange, title, description, fields, emp
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           {(fields || []).map(field)}
-          {decisions ? (
-            <>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="ov-answer">Your answer</Label>
-                <Select value={answer} onValueChange={(v) => { setAnswer(v); setRemark(EMPTY_REMARK); setError(""); }}>
-                  <SelectTrigger id="ov-answer" className="w-full"><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="endorse">Endorse</SelectItem><SelectItem value="not_endorse">Not endorse</SelectItem></SelectContent>
-                </Select>
-              </div>
-              <div className="sm:col-span-2">
-                <RemarkField id="ov-remark" decision={remarkDecision} entityType={remarkType} required label="Remark for HR"
-                  value={remark} onChange={(v) => { setRemark(v); setError(""); }} error={error} disabled={busy} />
-              </div>
-            </>
-          ) : fileKind ? (
+          {fileKind ? (
             <div className="sm:col-span-2">
               <RemarkField id="ov-remark" decision="file" entityType={fileKind} required label="Remark for HR"
                 value={remark} onChange={(v) => { setRemark(v); setError(""); }} error={error} disabled={busy} />
@@ -214,16 +198,10 @@ export function FileDialog({ open, onOpenChange, title, description, fields, emp
             </div>
           )}
         </div>
-        {error && !decisions && !fileKind ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+        {error && !fileKind ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         <DialogFooter className="gap-2 sm:gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Cancel</Button>
-          {decisions ? (
-            <Button variant={answer === "not_endorse" ? "destructive" : "default"} onClick={() => submit(answer)} disabled={busy}>
-              {busy ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}{answer === "not_endorse" ? "Not endorse" : "Endorse"}
-            </Button>
-          ) : (
-            <Button onClick={() => submit()} disabled={busy}>{busy ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}{submitLabel}</Button>
-          )}
+          <Button onClick={() => submit()} disabled={busy}>{busy ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}{submitLabel}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -239,7 +217,7 @@ export async function fileRequest(kind, { employee_id, ref_id, decision, note, r
  * A "sent to HR" page: the filing button and dialog, and every request of the
  * kind with its status, HR's decision and history (kept for good).
  */
-export function RequestsPage({ refreshKey, kind, title, description, icon: Icon, fields, columns = [], buttonLabel, dialogTitle, dialogDescription, decisions = false, banner = null, initial = {}, empty, exportable = false, readOnly = false, showTitle = true, messageSelected = false }) {
+export function RequestsPage({ refreshKey, kind, title, description, icon: Icon, fields, columns = [], buttonLabel, dialogTitle, dialogDescription, banner = null, initial = {}, empty, exportable = false, readOnly = false, showTitle = true, messageSelected = false }) {
   const { notify } = usePortalSession();
   const view = useBranchView("requests", { kind }, refreshKey);
   const [open, setOpen] = React.useState(false);
@@ -282,7 +260,7 @@ export function RequestsPage({ refreshKey, kind, title, description, icon: Icon,
         </CardContent>
       </Card>
       {readOnly ? null : <FileDialog open={open} onOpenChange={setOpen} title={dialogTitle || buttonLabel} description={dialogDescription} fields={fields}
-        employees={data?.employees || []} initial={initial} decisions={decisions ? true : null} remarkType="branch_request" fileKind={decisions ? null : kind}
+        employees={data?.employees || []} initial={initial} remarkType="branch_request" fileKind={kind}
         onSubmit={async (values) => {
           await fileRequest(kind, values);
           notify("Sent to HR", "HR has been notified. The status is shown here.", "success");

@@ -1,13 +1,13 @@
 /**
- * The branch Admin's oversight (20261020020000): the Admin recommends, HR
- * decides. Every read and write is the caller's own branch (guard.branchId);
+ * The branch Admin's oversight (20261020020000): the Admin views and monitors,
+ * HR decides (2026-11-24). Every read and write is the caller's own branch (guard.branchId);
  * a record, employee, leave or transfer of another branch is refused as not
  * found. Salaries and payslips are never returned.
  *
  *   GET ?view=dashboard                today's attendance, not tapped in yet,
  *                                      pending leaves, headcount, recent activity
  *   GET ?view=attendance&from&to       attendance logs (read-only) + their flags
- *   GET ?view=leaves                   leave requests + this branch's recommendation
+ *   GET ?view=leaves                   leave requests, with HR's decision and the system's check
  *   GET ?view=transfers                transfers in / out of the branch, with HR's decision
  *   GET ?view=overtime                 the branch's overtime requests, with HR's decision (2026-11-24)
  *   GET ?view=payroll                  approved runs: totals per period only
@@ -46,11 +46,9 @@ import { roundPeso } from "@/lib/payroll/money";
 import { buildTablePdf } from "@/lib/export/table-pdf";
 import {
   INCIDENT_TYPES,
-  OVERTIME_TYPES,
   REQUEST_KINDS,
   RFID_ISSUE_TYPES,
   RFID_ISSUE_FORM_TYPES,
-  SCHEDULE_REQUEST_TYPES,
   STATUS_LABELS,
   historyEntry,
   shapeRequest,
@@ -71,7 +69,6 @@ const DETAIL_TEXT_CAPS = { requested: [500, "What should change"], device: [120,
 const ADMIN_FILES = new Set(["incident_report", "incentive_endorsement", "rfid_issue"]);
 
 const NOT_READY = "Branch oversight is not set up yet: apply 20261020020000_admin_branch_oversight.sql.";
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isDateKey = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ""));
 const LEAVE_PENDING = ["pending_admin", "pending_accountant"];
 // The request labels used on every screen (Pending / Approved / Rejected);
@@ -254,8 +251,7 @@ async function attendanceView(supabase, branchId, staff, url) {
 
 async function leavesView(supabase, branchId, staff) {
   const ids = staff.map((p) => p.id);
-  const [leaves, recs] = await Promise.all([branchLeaves(supabase, branchId, ids), branchRequests(supabase, branchId, ["leave_endorsement"])]);
-  const recBy = new Map(recs.rows.map((r) => [r.ref_id, shapeRequest(r)]));
+  const leaves = await branchLeaves(supabase, branchId, ids);
   // Part E step 4: what the system recommends for each request.
   const systemRecs = await recommendationsFor(supabase, leaves.map((l) => l.id));
   // Read-only paid-leave balance of this branch's people (2026-11-12).
@@ -266,7 +262,6 @@ async function leavesView(supabase, branchId, staff) {
       ...l,
       pending: LEAVE_PENDING.includes(l.status),
       hr_status_label: LEAVE_LABELS[l.status] || l.status,
-      recommendation: recBy.get(l.id) || null,
       system_recommendation: systemRecs.get(String(l.id)) || null,
     })),
   };
@@ -276,17 +271,14 @@ async function transfersView(supabase, branchId, staff) {
   const result = await supabase.from("transfer_requests").select("*").order("created_at", { ascending: false }).limit(1000);
   if (result.error) throw new Error(result.error.message);
   const rows = (result.data || []).filter((t) => String(t.from_branch_id || "") === String(branchId) || String(t.to_branch_id || "") === String(branchId));
-  const [recs, branches, people] = await Promise.all([
-    branchRequests(supabase, branchId, ["transfer_endorsement"]),
+  const [branches, people] = await Promise.all([
     supabase.from("branches").select("id,name"),
     rows.length ? supabase.from("profiles").select("id,full_name").in("id", [...new Set(rows.map((t) => t.employee_id))]) : Promise.resolve({ data: [] }),
   ]);
-  const recBy = new Map(recs.rows.map((r) => [r.ref_id, shapeRequest(r)]));
   const branchName = new Map((branches.data || []).map((b) => [String(b.id), b.name]));
   const personName = new Map((people.data || []).map((p) => [p.id, p.full_name]));
   return {
     transfers: rows.map((t) => ({
-      ...transferState(t, branchId, recBy.get(t.id) || null, branchName),
       id: t.id,
       employee_name: personName.get(t.employee_id) || staff.find((p) => p.id === t.employee_id)?.full_name || "Employee",
       direction: String(t.to_branch_id) === String(branchId) ? "incoming" : "outgoing",
@@ -297,40 +289,7 @@ async function transfersView(supabase, branchId, staff) {
       remarks: t.remarks || null,
       created_at: t.created_at,
       reviewed_at: t.reviewed_at,
-      endorsement: recBy.get(t.id) || null,
     })),
-  };
-}
-
-/**
- * Whether this Admin may endorse a transfer, and if not, why (alpha test A3:
- * the button used to vanish without a word). HR applies a transfer at once
- * unless it asks the branch Admins to endorse it first; the Admin of the
- * branch the employee is leaving endorses.
- */
-function transferState(t, branchId, endorsement, branchName) {
-  const source = t.from_branch_id ? String(t.from_branch_id) : null;
-  const mine = source ? source === String(branchId) : String(t.to_branch_id) === String(branchId);
-  const decidedOn = t.reviewed_at ? String(t.reviewed_at).slice(0, 10) : "";
-  if (t.status !== "pending") {
-    const direct = t.status === "approved" && !endorsement && t.reviewed_by && t.reviewed_by === t.requested_by
-      && Math.abs(Date.parse(t.reviewed_at || 0) - Date.parse(t.created_at || 0)) < 120000;
-    return {
-      can_endorse: false,
-      state_note: direct ? "HR applied this transfer directly; no endorsement was asked."
-        : `HR ${t.status === "approved" ? "approved" : "rejected"} this transfer${decidedOn ? ` on ${decidedOn}` : ""}.`,
-    };
-  }
-  if (!mine) {
-    return {
-      can_endorse: false,
-      state_note: endorsement ? `Endorsement sent by the ${branchName.get(source) || "other"} branch Admin. Pending HR approval.`
-        : `Waiting for the ${branchName.get(source) || "other"} branch Admin to endorse.`,
-    };
-  }
-  return {
-    can_endorse: true,
-    state_note: endorsement ? `You sent "${endorsement.status_label || "your endorsement"}". You can change it until HR decides.` : "Waiting for your endorsement.",
   };
 }
 
@@ -578,9 +537,7 @@ export async function GET(request) {
   }
 }
 
-/* ── POST: the Admin files, endorses or confirms ─────────────────────────── */
-
-const ENDORSE = { endorse: "endorsed", not_endorse: "not_endorsed" };
+/* ── POST: the Admin files (incident reports, incentive proposals, RFID issues) ── */
 
 function bad(message, status = 400) {
   return NextResponse.json({ error: message }, { status });
@@ -617,58 +574,13 @@ export async function POST(request) {
     if (body.employee_id && !person) return bad("That employee is not in your branch.", 404);
     const d = body.details && typeof body.details === "object" ? body.details : {};
     const today = manilaDateKey();
-    let refId = null;
-    let employeeId = person?.id || null;
-    let status = "pending";
+    const refId = null; // Admin filings point at no other record (incident, incentive, RFID issue)
+    const employeeId = person?.id || null;
+    const status = "pending";
     let details = {};
     let outcomeRef = null;
 
-    // Attendance issues are flagged by the system now (Part E step 2, 2026-11-24): an Admin adds a note or objects on
-    // the system's flag instead of filing one. Old manual flags stay listed. Incidents stay manual.
-    if (kind === "attendance_flag") return bad("Attendance issues are flagged automatically each night. Add a note or object on the system's flag instead.", 409);
-    if (kind === "attendance_flag") {
-      const log = UUID.test(String(body.ref_id || "")) ? (await supabase.from("attendance_logs").select("id,employee_id,log_date,status,time_in,time_out").eq("id", body.ref_id).maybeSingle()).data : null;
-      const owner = log ? staff.find((p) => p.id === log.employee_id) : null;
-      if (!log || !owner) return bad("Attendance record not found in your branch.", 404);
-      const open = await supabase.from("branch_admin_requests").select("id").eq("kind", kind).eq("ref_id", log.id).eq("status", "pending").maybeSingle();
-      if (open.data) return bad("This record is already flagged and waiting for HR.", 409);
-      refId = log.id; employeeId = owner.id;
-      details = { employee_name: owner.full_name, log_date: log.log_date, log_status: log.status, time_in: log.time_in, time_out: log.time_out };
-    } else if (kind === "leave_endorsement") {
-      const leave = (await supabase.from("leave_requests").select("id,employee_id,employee_name,leave_type,start_date,end_date,status,branch_id").eq("id", normalizeText(body.ref_id)).maybeSingle()).data;
-      const owner = leave ? staff.find((p) => p.id === leave.employee_id) : null;
-      if (!leave || (!owner && String(leave.branch_id || "") !== String(branchId))) return bad("Leave request not found in your branch.", 404);
-      if (!LEAVE_PENDING.includes(leave.status)) return bad("HR has already decided this leave request.", 409);
-      if (!ENDORSE[body.decision]) return bad("Choose Endorse or Not endorse.");
-      refId = leave.id; employeeId = leave.employee_id; status = ENDORSE[body.decision];
-      if (String(leave.employee_id) === String(guard.userId)) return await refuseOwnItem(guard, { module: "branch_oversight", entityType: "leave_request", entityId: leave.id, what: "leave request" });
-      // Part E step 4: the Admin checked the system's recommendation; it goes to HR with their word.
-      await supabase.from("automation_actions").update({
-        status: "with_hr", admin_note: `${body.decision === "not_endorse" ? "Not endorsed" : "Endorsed"}${body.note ? `: ${String(body.note).slice(0, 300)}` : ""}`,
-        admin_noted_by: guard.userId, admin_noted_by_name: guard.session?.full_name || "Admin", admin_noted_at: new Date().toISOString(),
-        admin_objected: body.decision === "not_endorse", forwarded_at: new Date().toISOString(), forwarded_by: guard.session?.full_name || "Admin", updated_at: new Date().toISOString(),
-      }).eq("module", "leave_recommendations").eq("entity_type", "leave_request").eq("entity_id", String(leave.id)).eq("status", "admin_check");
-      details = { employee_name: owner?.full_name || leave.employee_name, leave_type: leave.leave_type, start_date: leave.start_date, end_date: leave.end_date };
-    } else if (kind === "transfer_endorsement") {
-      const transfer = UUID.test(String(body.ref_id || "")) ? (await supabase.from("transfer_requests").select("*").eq("id", body.ref_id).maybeSingle()).data : null;
-      if (!transfer || (String(transfer.from_branch_id || "") !== String(branchId) && String(transfer.to_branch_id || "") !== String(branchId))) return bad("Transfer not found for your branch.", 404);
-      if (transfer.status !== "pending") return bad("HR has already decided this transfer.", 409);
-      // The Admin of the branch the employee is LEAVING endorses (alpha test
-      // A3); the destination's Admin only when the employee had no branch.
-      if (transfer.from_branch_id && String(transfer.from_branch_id) !== String(branchId)) {
-        return bad("Only the Admin of the branch the employee is leaving endorses this transfer.", 403);
-      }
-      if (!ENDORSE[body.decision]) return bad("Choose Endorse or Not endorse.");
-      // Part E step 5: the Admin checked the system's endorsement; it goes to HR with their word.
-      await supabase.from("automation_actions").update({
-        status: "with_hr", admin_note: `${body.decision === "not_endorse" ? "Not endorsed" : "Endorsed"}${body.note ? `: ${String(body.note).slice(0, 300)}` : ""}`,
-        admin_noted_by: guard.userId, admin_noted_by_name: guard.session?.full_name || "Admin", admin_noted_at: new Date().toISOString(),
-        admin_objected: body.decision === "not_endorse", forwarded_at: new Date().toISOString(), forwarded_by: guard.session?.full_name || "Admin", updated_at: new Date().toISOString(),
-      }).eq("module", "transfer_endorsements").eq("entity_type", "transfer_request").eq("entity_id", String(transfer.id)).eq("status", "admin_check");
-      const who = (await supabase.from("profiles").select("full_name").eq("id", transfer.employee_id).maybeSingle()).data;
-      refId = transfer.id; employeeId = transfer.employee_id; status = ENDORSE[body.decision];
-      details = { employee_name: who?.full_name || "Employee", direction: String(transfer.to_branch_id) === String(branchId) ? "incoming" : "outgoing" };
-    } else if (kind === "incident_report") {
+    if (kind === "incident_report") {
       if (!person) return bad("Choose the employee.");
       const type = INCIDENT_TYPES[d.incident_type] ? d.incident_type : null;
       const date = normalizeText(d.incident_date);
@@ -689,49 +601,11 @@ export async function POST(request) {
           outcomeRef = created.data?.id || null;
         }
       }
-    } else if (kind === "schedule_request") {
-      if (!person) return bad("Choose the employee.");
-      const type = SCHEDULE_REQUEST_TYPES[d.request_type] ? d.request_type : null;
-      const effective = normalizeText(d.effective_from);
-      const requested = normalizeText(d.requested).slice(0, 500);
-      if (!type) return bad("Choose a schedule or class-load change.");
-      if (!isDateKey(effective) || effective < today) return bad("Choose when it should start (today or later).");
-      // Part E step 3: a schedule change names one of HR's work schedules, so HR's approval applies it
-      // on that date; "none" = no schedule fits (described in the note; HR creates it first). Class load stays a note.
-      const scheduleKey = type === "schedule" ? normalizeText(d.schedule_key) : "";
-      let schedule = null;
-      if (type === "schedule") {
-        if (!scheduleKey) return bad("Choose the work schedule (or \"None fits\" and describe it).");
-        if (scheduleKey !== "none") {
-          // The latest version of the schedule (a schedule keeps its history as versions).
-          schedule = (await supabase.from("work_schedules").select("schedule_key,name,archived").eq("schedule_key", scheduleKey)
-            .order("effective_from", { ascending: false }).order("created_at", { ascending: false }).limit(1)).data?.[0] || null;
-          if (!schedule || schedule.archived) return bad("That work schedule is not available.");
-        }
-      }
-      if ((type !== "schedule" || scheduleKey === "none") && requested.length < 3) return bad("Describe the change you are asking for.");
-      if (person.date_hired && effective < String(person.date_hired).slice(0, 10)) return bad("The change cannot start before the employee's date hired.");
-      const twin = await supabase.from("branch_admin_requests").select("id").eq("kind", "schedule_request").eq("status", "pending")
-        .eq("employee_id", person.id).eq("details->>effective_from", effective).limit(1);
-      if ((twin.data || []).length) return bad("There is already a pending schedule request for this employee from that date.");
-      details = { employee_name: person.full_name, request_type: type, request_type_label: SCHEDULE_REQUEST_TYPES[type], effective_from: effective, requested,
-        ...(schedule ? { schedule_key: schedule.schedule_key, schedule_name: schedule.name } : {}) };
     } else if (kind === "rfid_issue") {
       if (d.issue_type === "lost_card" || d.issue_type === "broken_card") return bad("For a lost or broken card, use RFID Cards: Lost or Replace on the card's row.");
       const type = RFID_ISSUE_FORM_TYPES[d.issue_type] ? d.issue_type : null;
       if (!type) return bad("Choose the kind of problem.");
       details = { employee_name: person?.full_name || null, issue_type: type, issue_type_label: RFID_ISSUE_TYPES[type], device: normalizeText(d.device).slice(0, 120) || null };
-    } else if (kind === "overtime_confirmation") {
-      if (!person) return bad("Choose the employee.");
-      const type = OVERTIME_TYPES[d.work_type] ? d.work_type : null;
-      const date = normalizeText(d.work_date);
-      const hours = Number(d.hours);
-      if (!type) return bad("Choose overtime or substitute teaching.");
-      if (!isDateKey(date) || date > today) return bad("Choose the day it happened (not in the future).");
-      if (!(Number.isFinite(hours) && hours > 0 && hours <= 24)) return bad("Enter the hours (more than 0, at most 24).");
-      if (!ENDORSE[body.decision]) return bad("Confirm (Endorse) or Not endorse.");
-      status = ENDORSE[body.decision];
-      details = { employee_name: person.full_name, work_type: type, work_type_label: OVERTIME_TYPES[type], work_date: date, hours: Math.round(hours * 100) / 100, covered_for: normalizeText(d.covered_for).slice(0, 120) || null };
     } else if (kind === "incentive_endorsement") {
       if (!person) return bad("Choose the employee.");
       const itemKind = d.kind === "overload" ? "overload" : d.kind === "incentive" ? "incentive" : null;
@@ -749,21 +623,8 @@ export async function POST(request) {
 
     // Nobody files or endorses anything about themselves (2026-11-23).
     if (employeeId && String(employeeId) === String(guard.userId)) return await refuseOwnItem(guard, { module: "branch_oversight", entityType: "branch_request", entityId: refId || null, what: "request" });
-    const entry = historyEntry({ action: REQUEST_KINDS[kind].endorsement ? "endorse" : "file", status, by: guard.userId, byName: actorName(guard), role: "admin", note });
+    const entry = historyEntry({ action: "file", status, by: guard.userId, byName: actorName(guard), role: "admin", note });
     let saved;
-    if (REQUEST_KINDS[kind].endorsement && refId) {
-      // One per record: a second answer changes it, with history.
-      const existing = (await supabase.from("branch_admin_requests").select("*").eq("kind", kind).eq("ref_id", refId).eq("branch_id", branchId).maybeSingle()).data;
-      if (existing) {
-        const updated = await writer.from("branch_admin_requests").update({
-          status, admin_note: note, details: { ...existing.details, ...details },
-          created_by: guard.userId, created_by_name: actorName(guard),
-          history: [...(existing.history || []), { ...entry, action: "change" }],
-        }).eq("id", existing.id).select("*").maybeSingle();
-        if (updated.error) throw new Error(updated.error.message);
-        saved = updated.data;
-      }
-    }
     if (!saved) {
       const inserted = await writer.from("branch_admin_requests").insert({
         branch_id: branchId, kind, employee_id: employeeId, ref_id: refId, details, admin_note: note, status,
@@ -793,7 +654,7 @@ export async function POST(request) {
       kind: `branch_${kind}`,
       title: `${label}${subject}`,
       body: `${actorName(guard)} (branch Admin): ${STATUS_LABELS[status]}. ${note}`,
-      link_page: kind === "leave_endorsement" ? "hr-leaves" : kind === "transfer_endorsement" ? "hr-transfers" : kind === "incident_report" ? "hr-awol" : "hr-branch-requests",
+      link_page: kind === "incident_report" ? "hr-awol" : "hr-branch-requests",
     });
     await appendAuditLog({
       actor: guard, module: "branch_oversight", action: `branch_${kind}`, entity_type: "branch_admin_request", entity_id: saved?.id || null,
