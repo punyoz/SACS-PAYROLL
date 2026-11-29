@@ -210,39 +210,25 @@ function SssMscCard({ data, loading, onReload, endpoint }) {
           </p>
         )}
         {loading && !data ? <Skeleton className="h-40 w-full" /> : (
-          <div className="max-h-96 overflow-auto rounded-md border">
-            <Table className="min-w-160">
-              <TableCaption className="sr-only">SSS salary credit brackets</TableCaption>
-              <TableHeader>
-                <TableRow><TableHead>Salary from (₱)</TableHead><TableHead>Salary credit (₱)</TableHead><TableHead>Salary range</TableHead><TableHead><span className="sr-only">Remove</span></TableHead></TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((row, index) => (
-                  <TableRow key={index}>
-                    {[["salary_from", "Salary from"], ["msc", "Salary credit"]].map(([field, label]) => (
-                      <TableCell key={field}>
-                        <Input
-                          type="number"
-                          min="0"
-                          max={CONTRIBUTION_MAX}
-                          step="0.01"
-                          inputMode="decimal"
-                          aria-label={`${label}, bracket ${index + 1}`}
-                          value={row[field]}
-                          onChange={(e) => setCell(index, field, e.target.value)}
-                          className="max-w-36 tabular-nums"
-                        />
-                      </TableCell>
-                    ))}
-                    <TableCell className="text-xs text-muted-foreground tabular-nums">{rangeOf(index)}</TableCell>
-                    <TableCell className="text-right">
-                      {index > 0 ? <Button variant="ghost" size="icon-sm" onClick={() => removeRow(index)} aria-label={`Remove bracket ${index + 1}`}><Trash2Icon aria-hidden="true" /></Button> : null}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          // 10 brackets a page (layout rule: no table longer than 10 rows); each row edits its place in the full list.
+          <DataTable rows={rows} rowKey={(row, index) => index} pageSize={10} searchable={false} caption="SSS salary credit brackets" minWidth={640}
+            columns={[
+              ...[["salary_from", "Salary from (₱)", "Salary from"], ["msc", "Salary credit (₱)", "Salary credit"]].map(([field, header, label]) => ({
+                key: field, header, cell: (row) => {
+                  const index = rows.indexOf(row);
+                  return (
+                    <Input type="number" min="0" max={CONTRIBUTION_MAX} step="0.01" inputMode="decimal"
+                      aria-label={`${label}, bracket ${index + 1}`} value={row[field]}
+                      onChange={(e) => setCell(index, field, e.target.value)} className="max-w-36 tabular-nums" />
+                  );
+                },
+              })),
+              { key: "range", header: "Salary range", className: "text-xs text-muted-foreground tabular-nums", cell: (row) => rangeOf(rows.indexOf(row)) },
+              { key: "remove", header: <span className="sr-only">Remove</span>, align: "right", cell: (row) => {
+                const index = rows.indexOf(row);
+                return index > 0 ? <Button variant="ghost" size="icon-sm" onClick={() => removeRow(index)} aria-label={`Remove bracket ${index + 1}`}><Trash2Icon aria-hidden="true" /></Button> : null;
+              } },
+            ]} />
         )}
         <Button variant="outline" size="sm" onClick={addRow} disabled={msc && !msc.available}><PlusIcon aria-hidden="true" />Add bracket</Button>
 

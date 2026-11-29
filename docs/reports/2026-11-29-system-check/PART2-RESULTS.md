@@ -45,7 +45,44 @@ it shows after the deploy. Raw data: `speed-before.jsonl`, `speed-after.jsonl`.
   - pass alone on the branch (left-over data from earlier tests in a long run): part-b overtime, part-e
     attendance flags, part-e incentive recommendations, process-page cleanup, csv-backup, card-dates
     (card-dates failed on a different card each run and passes alone on both);
-  - fail the same way before Part 2 (already failing, not caused by Part 2): attendance-correction-money
-    ("the adjustment line, once"), mobile m1 (phone payslip), layout matrix (identical 20 findings for the
-    Employee role before and after; it is meant to run on demo data, a reset seed has empty columns).
+  - fail the same way before Part 2 (already failing, not caused by Part 2), then fixed (owner 2026-11-29):
+    - attendance-correction-money: **test, not app.** The test expected the refund on "November 16-30", but an
+      item approved on Nov 29 is after that payslip's cutoff (Nov 26) and incentives are paid on the 2nd half of
+      their payroll month, so it lands on December 16-31. Proven end to end: +₱827.59 refund and −₱517.25
+      recovery each appear exactly once there and net pay moves by exactly that. The test now picks the next
+      payslip by that rule.
+    - mobile m1 (phone payslip): **test, not app.** It needed the payslip 20-payroll-flow creates; now
+      self-contained (the Accountant computes Ana's October 1-15 payslip through the payroll API, marked paid).
+    - layout matrix: see below.
 - Runs need `E2E_ARTIFACTS=failures`: a full run with videos on writes about 16 GB.
+
+## Admin Branch Review: endorse code removed (owner's yes 2026-11-29)
+
+Tabs Leave, Transfers, Incentives stay read-only (status, HR's decision and remark, message thread).
+Removed: the unreachable endorse / confirm branches of `POST /api/admin/branch-oversight` (attendance flag,
+leave and transfer endorsement, schedule request, overtime confirmation) and its one-per-record update; the
+unused Admin recommendation / `can_endorse` / `state_note` / endorsement fields on the leave and transfer
+views; the Endorse / Not endorse answer in the Admin's file dialog; the dead "Transfer to endorse"
+notification. Titles: **Leave Requests**, **Transfer Requests**. Kept: the 409 refusal of old endorse filings,
+notifications to past endorsers, the old rows HR reads, **Propose an incentive** (Admin files, HR decides).
+No database change.
+
+## Layout check, all five roles
+
+Fixed (UI): SSS salary credit table 10 brackets a page (read-only and the editor); readable dates in rate
+notes ("decision Oct 26, 2026") and audit descriptions (old rows too, on screen); "Your last payslip";
+subsidy actions column only when a row has an action; tenure break Save buttons secondary (two forms in
+one card). Rule aligned: a row's own buttons on a phone card count like the same row's buttons in a table.
+
+**Data-only findings (not UI problems, owner 2026-11-29):** "column empty on every row" on attendance
+Time in / Time out / Hours / Notes / Flag / Messages, Accountant Process Tax, HR Employees Contact number /
+License, RFID Last change, HR Schedules Upcoming, Super Admin Accounts ID. Empty only because of the local
+test data (no taps in the shown range, no contact numbers, low salaries, ...). Left as they are.
+
+## After Dec 4 (planned work)
+
+- Realistic test data for the layout check: plant a realistic day (taps today, contact number and license,
+  a flag with a message, a taxable salary, an upcoming schedule change, a card change, an account ID) so
+  the data-only findings above stop showing.
+- Testing mode OFF before real school use (Part 1 report).
+- Daily demo taps stop on their own after Dec 4 (`until`); check they did.
