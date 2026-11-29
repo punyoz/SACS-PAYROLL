@@ -75,7 +75,7 @@ export async function GET(request, { params }) {
     }
 
     // Finished days become real Incomplete / Absent records first, as on the board.
-    await supabase.rpc("attendance_close_days", { p_from: from, p_to: to });
+    await supabase.rpc("attendance_close_days_for_read", { p_from: from, p_to: to });
 
     const [branchResult, policy, logsResult, correctionsResult, leaveFor, rawTaps, allBranches, tapFlags] = await Promise.all([
       profile.branch_id

@@ -47,7 +47,7 @@ export async function GET(request) {
       const branchId = guard.branchExempt ? normalizeRangeBranch(url.searchParams.get("branch_id")) : guard.branchId;
       const q = String(url.searchParams.get("q") || "").replace(/[,()*%\\]/g, " ").trim().slice(0, 80);
       if (range.from < getDateKey()) {
-        await supabase.rpc("attendance_close_days", { p_from: range.from, p_to: range.to < getDateKey() ? range.to : getDateKey() });
+        await supabase.rpc("attendance_close_days_for_read", { p_from: range.from, p_to: range.to < getDateKey() ? range.to : getDateKey() });
       }
       const scoped = (query) => {
         let next = query.gte("log_date", range.from).lte("log_date", range.to).eq("archived_duplicate", false);
@@ -97,7 +97,7 @@ export async function GET(request) {
       // A past day the nightly close has not reached yet: close it now, so
       // its missed tap-outs and absences are real records.
       if (dateParam < getDateKey()) {
-        await supabase.rpc("attendance_close_days", { p_from: dateParam, p_to: dateParam });
+        await supabase.rpc("attendance_close_days_for_read", { p_from: dateParam, p_to: dateParam });
       }
       let query = supabase
         .from("attendance_logs")

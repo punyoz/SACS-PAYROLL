@@ -103,7 +103,7 @@ export async function GET(request) {
       }
     }
 
-    const closed = await supabase.rpc("attendance_close_days", { p_from: range.from, p_to: range.to });
+    const closed = await supabase.rpc("attendance_close_days_for_read", { p_from: range.from, p_to: range.to });
     const engineReady = !closed.error;
 
     if (employeeIds && !employeeIds.length) {
