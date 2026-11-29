@@ -76,6 +76,10 @@ test("phone: Employee files a leave; HR rejects it from the phone; Employee sees
 test("phone: Employee reads the approved payslip; Accountant and HR payroll screens work", async ({ page, monitor }) => {
   await step(page, "Phone > Employee > Payslips > the latest approved payslip with its lines", async () => {
     monitor.at("Phone > Employee > Payslips");
+    // Needs the desktop run's approved payslip: say so instead of a text mismatch when run on its own.
+    const ana = await profileByEmail(ACCOUNTS.employee.email);
+    const paid = await rows(db().from("payroll_entries").select("id").eq("employee_id", ana.id).in("status", ["approved", "paid"]));
+    expect(paid.length, "Ana has no approved payslip: run after e2e/specs/20-payroll-flow (the desktop run)").toBeGreaterThan(0);
     await as(page, "employee", "emp-payslips");
     await settle(page);
     const text = await main(page).innerText();
