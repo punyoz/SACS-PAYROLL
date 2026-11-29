@@ -6,12 +6,12 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTable } from "@/components/portal/data-table";
 import { ErrorState } from "@/components/portal/empty-state";
 import { fetchJson } from "@/lib/portal/api";
 import { dateTime } from "@/lib/portal/payroll-preview";
 import { cn } from "@/lib/utils";
+import { readableDates } from "@/lib/date-label";
 import { peso, rateDate, rateDisplay } from "@/app/super-admin/config-format";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -90,7 +90,7 @@ function TaxCard({ data }) {
         <CardTitle className="flex items-center gap-2"><ReceiptTextIcon className="size-4 text-gold-text" aria-hidden="true" />Withholding tax (income tax) — separate from contributions</CardTitle>
         <CardDescription>
           Withholding tax is computed once a month, on the 16–end payslip: base tax + rate × (taxable income − &quot;over&quot;), for the highest bracket the taxable income is over.
-          {current ? ` In force since ${rateDate(current.effective_date)}${current.note ? ` (${current.note})` : ""}.` : ""}
+          {current ? ` In force since ${rateDate(current.effective_date)}${current.note ? ` (${readableDates(current.note)})` : ""}.` : ""}
           {next && next.version_id !== current?.version_id ? ` A new table applies from ${rateDate(next.effective_date)}.` : ""}
         </CardDescription>
       </CardHeader>
@@ -111,7 +111,7 @@ function TaxCard({ data }) {
           <>
             <TaxBracketTable rows={rows} index={explain ? explain.index : -1} />
             <p className="text-xs text-muted-foreground">
-              Main table: <strong className="text-foreground">monthly</strong> (the one payroll uses on the 2nd half for the whole month). Source: {current.note || "BIR withholding tax table"}; effective {rateDate(current.effective_date)}; read from the stored table, so a Super Admin change shows here on its effective date. Verify against the current BIR table (RR 11-2018, Annex E).
+              Main table: <strong className="text-foreground">monthly</strong> (the one payroll uses on the 2nd half for the whole month). Source: {readableDates(current.note) || "BIR withholding tax table"}; effective {rateDate(current.effective_date)}; read from the stored table, so a Super Admin change shows here on its effective date. Verify against the current BIR table (RR 11-2018, Annex E).
             </p>
             <div className="space-y-2 rounded-lg border p-3">
               <Label htmlFor="gr-tax-check">Check a monthly taxable income</Label>
@@ -140,7 +140,7 @@ function MscCard({ data }) {
         <CardTitle className="flex items-center gap-2"><ReceiptTextIcon className="size-4 text-gold-text" aria-hidden="true" />SSS salary credit table</CardTitle>
         <CardDescription>
           SSS is the SSS contribution % of the salary credit the monthly salary falls in.
-          {current ? ` In force since ${rateDate(current.effective_date)}${current.note ? ` (${current.note})` : ""}.` : ""}
+          {current ? ` In force since ${rateDate(current.effective_date)}${current.note ? ` (${readableDates(current.note)})` : ""}.` : ""}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -149,20 +149,12 @@ function MscCard({ data }) {
             {msc?.available ? "No table saved yet." : "The SSS salary credit table is not set up yet."} Payroll rounds the monthly salary to the nearest ₱500 between the SSS lowest and highest salary credit above.
           </p>
         ) : (
-          <div className="max-h-96 overflow-auto rounded-md border">
-            <Table className="sm:min-w-120">
-              <TableCaption className="sr-only">SSS salary credit brackets</TableCaption>
-              <TableHeader><TableRow><TableHead>Monthly salary</TableHead><TableHead className="text-right">Salary credit</TableHead></TableRow></TableHeader>
-              <TableBody>
-                {rows.map((row, index) => (
-                  <TableRow key={row.salary_from}>
-                    <TableCell className="tabular-nums">{rows[index + 1] ? `${peso(row.salary_from)} – ${peso(rows[index + 1].salary_from - 0.01)}` : `${peso(row.salary_from)} and above`}</TableCell>
-                    <TableCell className="text-right tabular-nums">{peso(row.msc)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          // 10 brackets a page (layout rule: no table longer than 10 rows), like the other tables here.
+          <DataTable rows={rows} rowKey={(row) => row.salary_from} pageSize={10} searchable={false} caption="SSS salary credit brackets"
+            columns={[
+              { key: "salary_from", header: "Monthly salary", className: "tabular-nums", cell: (row) => { const next = rows[rows.indexOf(row) + 1]; return next ? `${peso(row.salary_from)} – ${peso(next.salary_from - 0.01)}` : `${peso(row.salary_from)} and above`; } },
+              { key: "msc", header: "Salary credit", align: "right", className: "text-right tabular-nums", cell: (row) => peso(row.msc) },
+            ]} />
         )}
       </CardContent>
     </Card>
@@ -177,7 +169,7 @@ function ChangesCard({ data }) {
     { key: "what", header: "What", sortable: true, className: "min-w-48 whitespace-normal font-medium" },
     { key: "change", header: "Old → new", className: "min-w-56 whitespace-normal tabular-nums", searchValue: (c) => `${c.from ?? ""} ${c.to ?? ""}`, cell: (c) => `${show(c, c.from)} → ${show(c, c.to)}` },
     { key: "effective_date", header: "Effective", sortable: true, className: "whitespace-nowrap", cell: (c) => rateDate(c.effective_date) },
-    { key: "note", header: "Note", className: "min-w-40 whitespace-normal text-xs text-muted-foreground", cell: (c) => c.note || "—" },
+    { key: "note", header: "Note", className: "min-w-40 whitespace-normal text-xs text-muted-foreground", cell: (c) => readableDates(c.note) || "—" },
   ];
   return (
     <Card className="min-w-0 shadow-xs">

@@ -116,10 +116,10 @@ function measure() {
   ];
   for (const [rule, re] of bad) { const m = text.match(re); if (m) add(rule, `shows "${text.slice(Math.max(0, m.index - 30), m.index + m[0].length + 30).replace(/\s+/g, " ")}"`); }
 
-  // One primary button per card.
+  // One primary button per card (a row's own buttons do not count: a table row, or the same row as a phone card).
   for (const card of root.querySelectorAll("[data-slot=card]")) {
     if (!visible(card) || card.querySelector("[data-slot=card]")) continue;
-    const prim = [...card.querySelectorAll('[data-slot=button][data-variant="default"], [data-slot=button]:not([data-variant])')].filter((b) => visible(b) && !b.closest("table,[role=tablist],[data-slot=filter-bar]") && !/^Page \d+$/.test(b.getAttribute("aria-label") || ""));
+    const prim = [...card.querySelectorAll('[data-slot=button][data-variant="default"], [data-slot=button]:not([data-variant])')].filter((b) => visible(b) && !b.closest("table,[data-slot=data-table-card],[role=tablist],[data-slot=filter-bar]") && !/^Page \d+$/.test(b.getAttribute("aria-label") || ""));
     if (prim.length > 1) add("primary-buttons", `${prim.length} primary buttons in one card: ${prim.map((b) => b.textContent.trim()).join(" | ").slice(0, 120)}`, card.querySelector("[data-slot=card-title]"));
   }
   // Same-size buttons side by side.

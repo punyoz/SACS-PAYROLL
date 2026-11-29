@@ -116,7 +116,7 @@ function NetPayChart({ payslips }) {
     <Card className="min-w-0 shadow-xs">
       <CardHeader>
         <CardTitle>Recent net pay</CardTitle>
-        <CardDescription>Your last {points.length || "few"} payslips</CardDescription>
+        <CardDescription>{points.length === 1 ? "Your last payslip" : `Your last ${points.length || "few"} payslips`}</CardDescription>
       </CardHeader>
       <CardContent>
         {payslips.loading ? (
