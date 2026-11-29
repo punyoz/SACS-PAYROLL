@@ -86,7 +86,7 @@ export function EmployeesPage({ refreshKey }) {
   const load = React.useCallback(async () => {
     setState((current) => ({ ...current, loading: !current.employees.length, error: null }));
     try {
-      const data = await fetchJson("/api/hr/employees?archived=true");
+      const data = await fetchJson("/api/hr/employees?archived=true&include_self=1");
       setState({ loading: false, error: null, employees: data.employees || [] });
     } catch (error) {
       setState((current) => ({ ...current, loading: false, error: error.message || "Failed to load employees." }));
@@ -180,14 +180,15 @@ export function EmployeesPage({ refreshKey }) {
     { key: "email", header: "Email", className: "text-xs text-muted-foreground", cell: (e) => e.email || "—", searchValue: (e) => e.email },
     {
       key: "edit", header: <span className="sr-only">Edit</span>, align: "right",
-      cell: (e) => (
+      // Your own row: listed, not edited (another HR or the Super Admin does that; the server refuses too).
+      cell: (e) => (e.is_self ? <span className="whitespace-nowrap text-xs text-muted-foreground">Your account</span> : (
         <div className="flex justify-end gap-1.5">
           {/* A raise (or any salary change) has its own flow: the month it starts and a reason. */}
           {!e.archived && ["employee", "accountant", "hr"].includes(String(e.role || "employee").toLowerCase())
             ? <Button variant="outline" size="sm" onClick={() => setSalaryFor(e)}>Salary</Button> : null}
           <Button variant="outline" size="sm" onClick={() => setDialog({ mode: "edit", employee: e })}>Edit</Button>
         </div>
-      ),
+      )),
     },
   ], [branchName, branchesLoaded, licenses]);
 
