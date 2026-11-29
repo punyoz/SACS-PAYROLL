@@ -39,6 +39,29 @@ async function draftOf(page, person, period) {
   return rows(db().from("payroll_entries").select("id,net_pay,payroll,status").eq("employee_id", person.id).eq("pay_period", period).eq("status", "draft").single());
 }
 
+// The next payslip: the first upcoming payslip that pays incentives and whose attendance window is still open
+// today (the approved line is dated today; a payslip takes items dated up to its window's end, the cutoff).
+// The fixed "November 16-30" went stale after that window closed on Nov 26.
+async function nextPayslip(page, person) {
+  const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+  const [y, m] = today.split("-").map(Number);
+  for (let i = 0; i < 3; i += 1) {
+    const d = new Date(Date.UTC(y, m - 1 + i, 1));
+    const month = d.toLocaleString("en-US", { month: "long", timeZone: "UTC" });
+    const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+    for (const [from, to] of [[1, 15], [16, last]]) {
+      if (`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(to).padStart(2, "0")}` < today) continue;
+      const period = `${month} ${from}-${to}, ${d.getUTCFullYear()}`;
+      const draft = await draftOf(page, person, period);
+      const monthly = draft.payroll?.monthly;
+      const end = monthly?.window?.end_key;
+      // Incentive items are paid on the 2nd half of their payroll month (both rules; route.js "items = settling ? ...").
+      if (monthly?.half !== "first" && (!end || end >= today)) return { period, draft };
+    }
+  }
+  throw new Error("no upcoming payslip with an open attendance window");
+}
+
 async function approve(page, id) {
   await as(page, "hr", "hr-leaves");
   const ev = await api(page, "GET", `/api/attendance/corrections?evidence=${id}`);
@@ -55,8 +78,7 @@ test("refund: Absent -> present on a paid day; the next payslip carries +amount 
   const paid = await rows(db().from("payroll_entries").select("id").eq("status", "paid").ilike("pay_period", "October 1-15%"));
   test.skip(!paid.length, "needs an approved October 1-15 payslip (run after 20-payroll-flow)");
   const ana = await profileByEmail(ACCOUNTS.employee.email);
-  const NEXT = "November 16-30, 2026";
-  const before = await draftOf(page, ana, NEXT);
+  const { period: NEXT, draft: before } = await nextPayslip(page, ana);
   const id = await plantPaidDayRequest(ana, "2026-10-07", { status: "Absent", timeIn: null, timeOut: null, fix: "missing_in",
     correctedIn: "2026-10-07T08:00:00+08:00", correctedOut: "2026-10-07T17:00:00+08:00" });
   let line;
