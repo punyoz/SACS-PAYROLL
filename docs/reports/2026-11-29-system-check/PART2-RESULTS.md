@@ -95,3 +95,20 @@ test data (no taps in the shown range, no contact numbers, low salaries, ...). L
 Unit tests 1,715 passed. Smoke 17/17. Phone specs on a fresh reset 11/11 (m1 now self-contained). Affected
 specs 36 passed, 1 failed (two-hr-officers console check, pre-existing and intermittent, see above).
 Layout check, all five roles: no finding left except the data-only empty columns.
+
+## Release (2026-11-30, owner's yes)
+
+1. Vercel quota: 0 of 100 deploys in the last 24 h.
+2. Backup `backups/2026-11-30_1221` (5 files; the 2026-11-29 16:30 scheduled one was incomplete).
+3. Migrations 20261129010000 and 20261129020000 applied live, each in one transaction with its history row:
+   212 history rows = 212 files. Checked: the 3 archived functions refuse every caller, the read function is
+   server-only, the nightly job runs `attendance_nightly_close()`.
+4. PR #75 merged: `ehdd` 4ea0e8a, production `sacs-payroll-9nvkxyetd` READY, alias sacs-payroll.vercel.app.
+   **Rollback:** promote `sacs-payroll-m7grsb4ut` (80b8f45). The migrations can stay (additive); to undo S1 in
+   the database, re-schedule the cron with `SELECT public.attendance_close_days(...)` (see the migration).
+5. Read-only checks: health ok; pages redirect to sign-in; attendance and oversight APIs refuse without a
+   session (401).
+6. S1 on live (rolled-back transaction, last 7 days marked closed as tonight's run will; database time,
+   network round trip taken off): one-week board read, first call 167 ms -> 3 ms, second call 17 ms -> 0 ms;
+   two weeks 50 ms -> 20 ms (the older, unmarked week is still checked). Until the first nightly run
+   (00:05 Manila, Dec 1) reads still take the full check, as designed.
