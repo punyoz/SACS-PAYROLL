@@ -39,7 +39,7 @@ it shows after the deploy. Raw data: `speed-before.jsonl`, `speed-after.jsonl`.
 
 ## Tests
 
-- Unit tests: 1,713 passed.
+- Unit tests: 1,715 passed (final run 2026-11-30, after all fixes).
 - Browser suite (full, on a reset database, in two parts because the disk filled): failures were re-run alone
   on a fresh reset, on this branch and on the code before Part 2 (5146878):
   - pass alone on the branch (left-over data from earlier tests in a long run): part-b overtime, part-e
@@ -86,3 +86,12 @@ test data (no taps in the shown range, no contact numbers, low salaries, ...). L
   the data-only findings above stop showing.
 - Testing mode OFF before real school use (Part 1 report).
 - Daily demo taps stop on their own after Dec 4 (`until`); check they did.
+- 99-two-hr-officers fails about 2 runs in 3 on its console check (401 on HR dashboard calls still in flight
+  when the test switches HR accounts); same on the code before Part 2. Cancel in-flight portal requests on
+  sign-out, or let the monitor ignore 401s after a sign-out.
+
+## Final checks (2026-11-30)
+
+Unit tests 1,715 passed. Smoke 17/17. Phone specs on a fresh reset 11/11 (m1 now self-contained). Affected
+specs 36 passed, 1 failed (two-hr-officers console check, pre-existing and intermittent, see above).
+Layout check, all five roles: no finding left except the data-only empty columns.
