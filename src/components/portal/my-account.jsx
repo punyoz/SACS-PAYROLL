@@ -33,6 +33,7 @@ import { TimesheetPage } from "@/app/employee/timesheet-page";
 import { PayslipsPage } from "@/app/employee/payslips-page";
 import { LeavePage } from "@/app/employee/leave-page";
 import { ProfilePage } from "@/app/employee/profile-page";
+import { dayLabel } from "@/lib/date-label";
 
 /** The page ids per portal. The Employee keeps its existing ids (saved pages and links still work). */
 export const MY_PAGE_IDS = {
@@ -124,7 +125,7 @@ export function myPageKind(prefix, page) {
 
 const peso = (value) => (value === null || value === undefined || value === "" ? "—"
   : `₱${Number(value).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-const day = (value) => (value ? String(value).slice(0, 10) : "—");
+const day = (value) => (value ? dayLabel(String(value).slice(0, 10)) : "—");
 
 const REQUEST_COLUMNS = {
   loans: [

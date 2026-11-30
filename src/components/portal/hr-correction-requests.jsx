@@ -12,6 +12,7 @@ import { StatusBadge } from "@/components/portal/status-badge";
 import { usePortalSession } from "@/components/portal/session";
 import { fetchJson, jsonBody } from "@/lib/portal/api";
 import { FIX_TYPES } from "@/lib/attendance/correction-requests";
+import { dayLabel } from "@/lib/date-label";
 
 /*
  * HR's attendance correction requests (2026-11-23), in the approvals list:
@@ -44,7 +45,7 @@ function Evidence({ id }) {
       <div><dt className="text-xs text-muted-foreground">Schedule</dt><dd>{e.schedule ? `${e.schedule.name || "Schedule"} · ${e.schedule.work_start}–${e.schedule.work_end}` : "—"}</dd></div>
       <div><dt className="text-xs text-muted-foreground">Terminal that day</dt>
         <dd>{e.terminal.tapped} of {e.terminal.scheduled} at the branch tapped{e.terminal.offline_suspected ? <StatusBadge tone="warning" className="ml-2">Possibly offline</StatusBadge> : null}</dd></div>
-      <div><dt className="text-xs text-muted-foreground">Other requests this cutoff</dt><dd>{e.past_this_cutoff.length ? e.past_this_cutoff.map((p) => `${p.log_date} (${p.status})`).join(", ") : "None"}</dd></div>
+      <div><dt className="text-xs text-muted-foreground">Other requests this cutoff</dt><dd>{e.past_this_cutoff.length ? e.past_this_cutoff.map((p) => `${dayLabel(p.log_date)} (${p.status})`).join(", ") : "None"}</dd></div>
       {e.admin_check?.admin_note ? <div><dt className="text-xs text-muted-foreground">Branch Admin</dt><dd>{e.admin_check.admin_objected ? "Objected: " : "Note: "}{e.admin_check.admin_note}</dd></div> : null}
       {e.attachment_url ? <div><dt className="text-xs text-muted-foreground">Attachment</dt><dd><a className="underline" href={e.attachment_url} target="_blank" rel="noreferrer">Open the attachment</a></dd></div> : null}
       <div className="rounded-md border p-2" data-testid="correction-pay">
@@ -73,12 +74,12 @@ export function HrCorrectionRequests() {
   const bulk = useBulkDecisions({
     entityType: "attendance_correction", onDone: load,
     decisions: [{ decision: "approve", label: "Approve" }, { decision: "reject", label: "Reject", destructive: true }],
-    label: (r) => `${r.employee_name} ${String(r.log_date).slice(0, 10)}`, send,
+    label: (r) => `${r.employee_name} ${dayLabel(r.log_date)}`, send,
     isSelectable: (r) => String(r.employee_id) !== myId,
   });
   const columns = [
     { key: "employee_name", header: "Employee", sortable: true, className: "font-medium", cell: (r) => r.employee_name },
-    { key: "log_date", header: "Date", sortable: true, cell: (r) => String(r.log_date).slice(0, 10) },
+    { key: "log_date", header: "Date", sortable: true, cell: (r) => dayLabel(r.log_date) },
     { key: "fix_type", header: "Request", cell: (r) => (
       <div><p>{FIX_TYPES[r.fix_type]}</p><p className="text-xs text-muted-foreground">{[r.corrected_time_in && `in ${hhmm(r.corrected_time_in)}`, r.corrected_time_out && `out ${hhmm(r.corrected_time_out)}`].filter(Boolean).join(" · ")} · {r.reason}</p></div>
     ), searchValue: (r) => `${r.employee_name} ${r.reason || ""}` },
@@ -101,7 +102,7 @@ export function HrCorrectionRequests() {
       <Dialog open={Boolean(reviewing)} onOpenChange={(o) => { if (!o) setReviewing(null); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{reviewing ? `${reviewing.employee_name} · ${String(reviewing.log_date).slice(0, 10)}` : ""}</DialogTitle>
+            <DialogTitle>{reviewing ? `${reviewing.employee_name} · ${dayLabel(reviewing.log_date)}` : ""}</DialogTitle>
             <DialogDescription>{reviewing ? `${FIX_TYPES[reviewing.fix_type]} · ${reviewing.reason}` : ""}</DialogDescription>
           </DialogHeader>
           {reviewing ? <Evidence id={reviewing.id} /> : null}
