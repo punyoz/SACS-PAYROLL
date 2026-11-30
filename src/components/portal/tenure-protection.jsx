@@ -387,7 +387,8 @@ export function TenureProtectionPanel({ refreshKey }) {
                   {form.saved?.updated_by_name ? <p className="text-xs text-muted-foreground">Last set by {form.saved.updated_by_name}</p> : null}
                   {canEditSystem ? (
                     <div className="flex flex-wrap items-center gap-2">
-                      <Button size="sm" disabled={busy === where || !form.start_date || !form.end_date}
+                      {/* Outline: two break forms share this card, so neither Save is the card's one main action. */}
+                      <Button size="sm" variant="outline" disabled={busy === where || !form.start_date || !form.end_date}
                         onClick={() => post({ action: "save_break", school_year: schoolYear, kind: k.key, start_date: form.start_date, end_date: form.end_date, note: form.note },
                           `${k.label} SY ${schoolYear} saved.`, where)}>
                         {busy === where ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}Save

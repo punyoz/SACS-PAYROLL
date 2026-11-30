@@ -116,7 +116,7 @@ function NetPayChart({ payslips }) {
     <Card className="min-w-0 shadow-xs">
       <CardHeader>
         <CardTitle>Recent net pay</CardTitle>
-        <CardDescription>Your last {points.length || "few"} payslips</CardDescription>
+        <CardDescription>{points.length === 1 ? "Your last payslip" : `Your last ${points.length || "few"} payslips`}</CardDescription>
       </CardHeader>
       <CardContent>
         {payslips.loading ? (
@@ -169,7 +169,7 @@ export function DashboardPage({ stats, payslips, onNavigate }) {
             {data?.upcoming_leave ? (
               <p className="mt-2 flex items-center gap-1.5 text-sm text-brand-gold-light">
                 <CalendarHeartIcon className="size-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">Upcoming leave: {leaveSummary(data.upcoming_leave)}</span>
+                <span className="truncate" title={`Upcoming leave: ${leaveSummary(data.upcoming_leave)}`}>Upcoming leave: {leaveSummary(data.upcoming_leave)}</span>
               </p>
             ) : null}
             {holiday ? (

@@ -13,6 +13,7 @@ import { DataTable } from "@/components/portal/data-table";
 import { RequestStatusBadge } from "@/components/portal/status-badge";
 import { fetchJson, jsonBody } from "@/lib/portal/api";
 import { FIX_TYPES, REASON_CODES, fixTypesFor, timesNeeded } from "@/lib/attendance/correction-requests";
+import { dayLabel } from "@/lib/date-label";
 
 /*
  * Attendance correction request (2026-11-23): the employee asks HR to fix a
@@ -151,7 +152,7 @@ export function AttendanceCorrectionByDate({ onDone, onCancel }) {
 }
 
 const CORRECTION_COLUMNS = [
-  { key: "log_date", header: "Date", sortable: true, className: "font-medium", cell: (r) => String(r.log_date).slice(0, 10) },
+  { key: "log_date", header: "Date", sortable: true, className: "font-medium", cell: (r) => dayLabel(r.log_date) },
   { key: "fix_type", header: "What to fix", cell: (r) => (
     <div><p>{FIX_TYPES[r.fix_type] || "Time out"}</p><p className="text-xs text-muted-foreground">{[r.corrected_time_in && `in ${hhmm(r.corrected_time_in)}`, r.corrected_time_out && `out ${hhmm(r.corrected_time_out)}`].filter(Boolean).join(" · ")}</p></div>
   ), searchValue: (r) => `${r.log_date} ${r.reason || ""}` },

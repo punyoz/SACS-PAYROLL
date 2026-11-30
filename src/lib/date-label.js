@@ -17,3 +17,8 @@ export function rangeLabel(from, to) {
   if (a.slice(0, 4) === b.slice(0, 4)) return `${fmt(a, { month: "short", day: "numeric" })} – ${fmt(b, { month: "short", day: "numeric" })}, ${a.slice(0, 4)}`;
   return `${dayLabel(a)} – ${dayLabel(b)}`;
 }
+
+/** Free text as people read it: every ISO date inside it ("decision 2026-10-26") shown as "Oct 26, 2026". */
+export function readableDates(text) {
+  return text ? String(text).replace(/(?<!\d)(20\d\d-[01]\d-[0-3]\d)(?!T|\d)/g, (key) => dayLabel(key)) : text;
+}

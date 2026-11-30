@@ -7,7 +7,7 @@ import { test, expect } from "../support/test.mjs";
 import { as } from "../support/auth.mjs";
 import { step } from "../support/banner.mjs";
 import { main, settle } from "../support/portal.mjs";
-import { api, manilaDay, newRequest, requestTab, writeRemark } from "../support/flow.mjs";
+import { api, manilaDay, newRequest, requestTab, writeRemark, shownDay } from "../support/flow.mjs";
 import { db, profileByEmail, psql, rows } from "../support/db.mjs";
 import { ACCOUNTS } from "../accounts.mjs";
 
@@ -56,7 +56,7 @@ test("file → HR approves (day recalculated) / rejects with a preset; limits an
     await page.reload();
     await settle(page);
     await requestTab(page, "Attendance correction");
-    await expect(main(page).getByTestId("my-correction-requests").getByRole("row").filter({ hasText: day })).toContainText("Pending");
+    await expect(main(page).getByTestId("my-correction-requests").getByRole("row").filter({ hasText: shownDay(day) })).toContainText("Pending");
   });
 
   await step(page, "Rules: one open request per day; the limit per cutoff; the filing window; times on the day", async () => {
@@ -89,7 +89,7 @@ test("file → HR approves (day recalculated) / rejects with a preset; limits an
     await as(page, "hr", "hr-leaves");
     await settle(page);
     const card = main(page).getByTestId("hr-correction-requests");
-    const row = card.getByRole("row").filter({ hasText: day });
+    const row = card.getByRole("row").filter({ hasText: shownDay(day) });
     await row.getByRole("button", { name: "Review" }).click();
     const review = page.getByRole("dialog");
     await expect(review.getByTestId("correction-evidence")).toContainText("Absent");
@@ -99,7 +99,7 @@ test("file → HR approves (day recalculated) / rejects with a preset; limits an
     await page.getByRole("dialog").filter({ hasText: "Approve the correction" }).getByRole("button", { name: "Approve" }).click();
     // The dialogs close once it is saved (while one is open, the rows behind it are hidden from the accessibility tree).
     await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 20000 });
-    await expect(card.getByRole("row").filter({ hasText: day })).toHaveCount(0, { timeout: 20000 });
+    await expect(card.getByRole("row").filter({ hasText: shownDay(day) })).toHaveCount(0, { timeout: 20000 });
     await expect.poll(async () => (await rows(db().from("attendance_corrections").select("status").eq("id", requestId).single())).status, { timeout: 20000 }).toBe("approved");
     const log = await rows(db().from("attendance_logs").select("status,time_in,time_out").eq("id", logId).single());
     expect(log.time_in && log.time_out).toBeTruthy();

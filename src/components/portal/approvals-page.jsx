@@ -191,6 +191,8 @@ export function ApprovalsPage({ refreshKey }) {
     { key: "reason", header: "Reason / note", cell: (h) => <p className="max-w-64 text-xs whitespace-normal text-muted-foreground">{h.reason || "—"}</p> },
   ];
 
+  // A row this user can act on: the same test the actions column and the highlight use.
+  const actionable = (r) => (can.decide && r.status === "processed") || (can.process && ["pending", "rejected"].includes(r.status));
   const section = (kind, icon, title, description, action = null) => {
     const Icon = icon;
     return (
@@ -201,8 +203,9 @@ export function ApprovalsPage({ refreshKey }) {
           {action ? <CardAction>{action}</CardAction> : null}
         </CardHeader>
         <CardContent>
-          <SubsidyTable kind={kind} rows={shown(kind)} columns={columns} first={first} error={state.error} load={load} can={can} bulk={bulkSubsidy}
-            rowClassName={(r) => ((can.decide && r.status === "processed") || (can.process && ["pending", "rejected"].includes(r.status)) ? "bg-brand-gold/5" : undefined)}
+          {/* The actions column only when a row here has one (an always-empty column, layout check 2026-11-29). */}
+          <SubsidyTable kind={kind} rows={shown(kind)} columns={shown(kind).some(actionable) ? columns : columns.filter((c) => c.key !== "act")} first={first} error={state.error} load={load} can={can} bulk={bulkSubsidy}
+            rowClassName={(r) => (actionable(r) ? "bg-brand-gold/5" : undefined)}
             searchPlaceholder="Search teacher…" empty={{ title: status === "all" ? "Nothing here yet" : `Nothing ${SUBSIDY_STATUS_LABELS[status].toLowerCase()}`, icon }}
             caption={title} />
           {bulkSubsidy.dialog}

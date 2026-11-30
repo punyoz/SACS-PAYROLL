@@ -273,7 +273,7 @@ export async function PATCH(request) {
       entity_type: "leave_request",
       entity_id: id,
       branch_id: current.branch_id || null,
-      description: `Leave request for ${current.employee_name} (${current.start_date} to ${current.end_date}, ${current.pay_status === "without_pay" ? "without pay" : "with pay"}) ${newStatus}.${split ? ` Over the paid leave balance (${split.remaining_before} day${split.remaining_before === 1 ? "" : "s"} left): ${split.text}.` : ""}`,
+      description: `Leave request for ${current.employee_name} (${rangeLabel(current.start_date, current.end_date)}, ${current.pay_status === "without_pay" ? "without pay" : "with pay"}) ${newStatus}.${split ? ` Over the paid leave balance (${split.remaining_before} day${split.remaining_before === 1 ? "" : "s"} left): ${split.text}.` : ""}`,
       status: "success",
       source: "api",
       metadata: {

@@ -208,13 +208,8 @@ export async function POST(request) {
 
     // A caller who may also decide transfers (HR) has nobody above it to wait
     // for: the move is approved and applied at once, and stays on record in
-    // Transfer History. Unless HR asks the branch Admins to endorse it first
-    // (wait_for_endorsement, 2026-10-20): it then stays Pending until HR
-    // approves or rejects it.
-    // Decision 2026-11-09 #8: a transfer HR starts needs no endorsement; it
-    // applies now and both branch Admins are told. (wait_for_endorsement is
-    // no longer offered or honored.)
-    const waitForEndorsement = false;
+    // Transfer History. Decision 2026-11-09 #8: a transfer HR starts needs no
+    // endorsement; it applies now and both branch Admins are told.
     const appliedImmediately = can(guard.role, "transfer_requests", "update");
     if (appliedImmediately && !later) {
       const moveResult = await applyBranchMove(supabase, employeeId, fromBranchId, toBranchId);
@@ -261,18 +256,6 @@ export async function POST(request) {
         kind: "transfer_applied",
         title: `Transfer · ${normalizeText(employeeMeta.full_name, "Employee")}`,
         body: later ? `Moves to ${destination.name} on ${effectiveDate} (approved by HR).` : `Moved to ${destination.name} by HR.`,
-        link_page: "adm-transfers",
-      }).catch(() => 0);
-    }
-
-    if (waitForEndorsement) {
-      const supabaseNotify = getAdminClient();
-      const admins = await supabaseNotify.from("profiles").select("id").eq("role", "admin").eq("archived", false)
-        .in("branch_id", [fromBranchId, toBranchId].filter(Boolean));
-      await notify(supabaseNotify, (admins.data || []).map((a) => a.id), {
-        kind: "transfer_endorsement_requested",
-        title: `Transfer to endorse · ${normalizeText(employeeMeta.full_name, "Employee")}`,
-        body: `To ${destination.name}. HR decides after the branch Admins' endorsement.`,
         link_page: "adm-transfers",
       }).catch(() => 0);
     }
@@ -376,7 +359,7 @@ export async function PATCH(request) {
     await closeTransferRecommendation(getAdminClient(), id, action);
     await notifyEndorsers(getAdminClient(), "transfer_endorsement", id, {
       title: `Transfer ${nextStatus === "approved" ? "approved" : "rejected"} by HR`,
-      body: remark.text || current.remarks || "See Transfer Endorsements.",
+      body: remark.text || current.remarks || "See Transfer Requests.",
     }).catch(() => 0);
 
     await appendAuditLog({

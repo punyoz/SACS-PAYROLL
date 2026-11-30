@@ -7,7 +7,7 @@ import { test, expect } from "../support/test.mjs";
 import { as, loginThroughUi, signOutLocally, ROLE_LABEL } from "../support/auth.mjs";
 import { step } from "../support/banner.mjs";
 import { PAGES, main, navTo, settle, pageOverflow } from "../support/portal.mjs";
-import { choose, confirm, manilaDay, pickDate, refresh, newRequest } from "../support/flow.mjs";
+import { api, choose, confirm, manilaDay, pickDate, refresh, newRequest } from "../support/flow.mjs";
 import { db, profileByEmail, rows } from "../support/db.mjs";
 import { ACCOUNTS, ROLES } from "../accounts.mjs";
 
@@ -76,6 +76,23 @@ test("phone: Employee files a leave; HR rejects it from the phone; Employee sees
 test("phone: Employee reads the approved payslip; Accountant and HR payroll screens work", async ({ page, monitor }) => {
   await step(page, "Phone > Employee > Payslips > the latest approved payslip with its lines", async () => {
     monitor.at("Phone > Employee > Payslips");
+    // Self-contained: without the desktop run's approved payslip, Ana's October 1-15 goes through the real chain
+    // by API (what the Process / Submit / Approve buttons call): the Accountant processes and submits her branch's
+    // run (the others acknowledged as left out), HR approves it. Employees only see payslips of an approved run.
+    const ana = await profileByEmail(ACCOUNTS.employee.email);
+    const paid = await rows(db().from("payroll_entries").select("id").eq("employee_id", ana.id).eq("status", "paid"));
+    if (!paid.length) {
+      const PERIOD = "October 1-15, 2026";
+      await as(page, "accountant", "ac-process");
+      const final = await api(page, "POST", "/api/accountant/payroll", { action: "submit", employee_id: ana.id, pay_period: PERIOD });
+      expect(final.status, `process: ${JSON.stringify(final.data).slice(0, 300)}`).toBe(200);
+      const submit = await api(page, "PATCH", "/api/accountant/payroll-runs", { action: "submit", branch_id: ana.branch_id, period: PERIOD, acknowledge_exclusions: true, exclusion_notes: {}, include_outside: [] });
+      expect(submit.status, `submit: ${JSON.stringify(submit.data).slice(0, 300)}`).toBe(200);
+      const run = await rows(db().from("payroll_runs").select("id").eq("branch_id", ana.branch_id).eq("period_label", PERIOD).single());
+      await as(page, "hr", "hr-payroll-approval");
+      const approve = await api(page, "PATCH", "/api/hr/payroll-runs", { action: "approve", run_ids: [run.id], remark: { code: "approve.as_requested" } });
+      expect(approve.data?.approved, `approve: ${JSON.stringify(approve.data).slice(0, 300)}`).toBe(1);
+    }
     await as(page, "employee", "emp-payslips");
     await settle(page);
     const text = await main(page).innerText();

@@ -59,7 +59,7 @@ const NAV = [
     section: "Branch",
     items: [
       { id: "adm-attendance", label: "Branch Attendance", icon: CalendarCheckIcon, module: BO },
-      // One check list: everything the Admin endorses or confirms before HR decides.
+      // One review list: what HR decides for the branch, view only (the Admin files incentives here).
       { id: "adm-leaves", label: "Branch Review", icon: CalendarDaysIcon, tabs: [
         { id: "adm-leaves", label: "Leave", module: BO },
         { id: "adm-overtime", label: "Overtime & Substitute", module: BO },
@@ -82,7 +82,7 @@ const PAGE_IDS = NAV_ITEMS.map((item) => item.id);
 // Page titles stay as before (the tab labels are shorter).
 const TITLES = {
   "adm-dashboard": "Dashboard", "adm-announcements": "Announcements", "adm-attendance": "Branch Attendance", "adm-overtime": "Overtime & Substitute",
-  "adm-leaves": "Leave Recommendations", "adm-transfers": "Transfer Endorsements", "adm-incentives": "Incentive Recommendations", "adm-schedules": "Schedule Requests",
+  "adm-leaves": "Leave Requests", "adm-transfers": "Transfer Requests", "adm-incentives": "Incentive Recommendations", "adm-schedules": "Schedule Requests",
   "adm-incidents": "Incident & AWOL Reports", "adm-maintenance": "RFID", "adm-payroll": "Payroll Summary",
   "adm-branch-reports": "Branch Reports", "adm-pay-rates": "Pay Rates", "adm-profile": "Profile",
 };
@@ -91,8 +91,8 @@ const DESCRIPTIONS = {
   "adm-dashboard": "Today's attendance, pending leave, headcount and recent activity for your branch.",
   "adm-attendance": "Your branch's attendance for any range of up to 62 days. View only: flag a record for HR to check.",
   "adm-overtime": "Confirm overtime and substitute teaching before the Accountant pays it.",
-  "adm-leaves": "Endorse or do not endorse each leave request. HR decides.",
-  "adm-transfers": "Endorse transfers into and out of your branch. HR decides.",
+  "adm-leaves": "Your branch's leave requests with HR's decision and remark. View only: HR decides.",
+  "adm-transfers": "Transfers into and out of your branch with HR's decision. View only: HR decides.",
   "adm-incentives": "Recommend incentives and overload pay. HR approves them.",
   "adm-schedules": "Ask HR to change an employee's work schedule or class load.",
   "adm-announcements": "Announcements for your branch's employees.",

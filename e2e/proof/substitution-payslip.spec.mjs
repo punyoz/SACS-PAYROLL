@@ -8,11 +8,12 @@
 // leave on Nov 5, and an HR-approved substitution (Nov 5, 09:00-11:00, 2 periods) that Benjie's taps cover.
 // Then the REAL screens: the Accountant processes Nov 1-15 and (on a moved date, Dec 1) Nov 16-30,
 // submits each run, HR approves it. The stored payslips are compared with the hand-computed figures
-// (PASS/FAIL table) and every view is photographed into docs/reports/substitution-payslip-2026-11-25/.
+// (PASS/FAIL table) and every view is photographed into test-results/report-shots/substitution-payslip-2026-11-25/ (REPORT_SHOTS=1: docs/reports/).
 // Everything planted is removed at the end (PROOF_KEEP=1 keeps it to look around).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, expect } from "../support/test.mjs";
+import { reportDir } from "../support/report-dir.mjs";
 import { as } from "../support/auth.mjs";
 import { main, settle } from "../support/portal.mjs";
 import { confirm, writeRemark } from "../support/flow.mjs";
@@ -20,7 +21,7 @@ import { db, plantOtp, psql, rows } from "../support/db.mjs";
 import { TEST_OTP } from "../accounts.mjs";
 import { travelHome, travelTo } from "../support/time-travel.mjs";
 
-const OUT = join(process.cwd(), "docs", "reports", "substitution-payslip-2026-11-25");
+const OUT = reportDir("substitution-payslip-2026-11-25");
 const BRANCH = "Proof Branch";
 const FIRST = "November 1-15, 2026";
 const SECOND = "November 16-30, 2026";

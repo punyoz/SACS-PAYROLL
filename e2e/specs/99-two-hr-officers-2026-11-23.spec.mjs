@@ -8,7 +8,7 @@ import { test, expect } from "../support/test.mjs";
 import { as } from "../support/auth.mjs";
 import { step } from "../support/banner.mjs";
 import { main, settle } from "../support/portal.mjs";
-import { api, manilaDay } from "../support/flow.mjs";
+import { api, manilaDay, shownDay } from "../support/flow.mjs";
 import { db, profileByEmail, psql, rows } from "../support/db.mjs";
 import { ACCOUNTS } from "../accounts.mjs";
 
@@ -49,7 +49,7 @@ test("two HR officers: the other one decides; never Approve on your own; branch 
       await settle(page);
       const card = main(page).getByTestId("hr-correction-requests");
       // Hector's row (another employee may have a request on the same day).
-      const own = card.getByRole("row").filter({ hasText: day }).filter({ hasText: hector.full_name });
+      const own = card.getByRole("row").filter({ hasText: shownDay(day) }).filter({ hasText: hector.full_name });
       await expect(own.getByTestId("own-request")).toBeVisible();
       await expect(own.getByRole("button", { name: /Review|Approve/ })).toHaveCount(0);
       await expect(own.getByRole("checkbox")).toHaveCount(0);
@@ -66,7 +66,7 @@ test("two HR officers: the other one decides; never Approve on your own; branch 
       await as(page, "hr2", "hr-leaves");
       await settle(page);
       const card = main(page).getByTestId("hr-correction-requests");
-      await expect(card.getByRole("row").filter({ hasText: day }).filter({ hasText: hector.full_name }).getByRole("button", { name: "Review" })).toBeVisible();
+      await expect(card.getByRole("row").filter({ hasText: shownDay(day) }).filter({ hasText: hector.full_name }).getByRole("button", { name: "Review" })).toBeVisible();
       const res = await api(page, "PATCH", "/api/attendance/corrections", { correction_id: requestId, decision: "approve", remark: { code: "approve.as_requested" } });
       expect(res.status, JSON.stringify(res.data)).toBe(200);
       expect((await rows(db().from("attendance_corrections").select("status,approved_by_name").eq("id", requestId).single())).status).toBe("approved");

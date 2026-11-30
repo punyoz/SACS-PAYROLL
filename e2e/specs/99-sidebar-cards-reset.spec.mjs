@@ -24,7 +24,7 @@ const DESKTOP = { width: 1366, height: 800 };
 const PHONE = { width: 390, height: 844 };
 const ADMIN_ITEMS = [
   ["adm-dashboard", "Dashboard"], ["adm-attendance", "Branch Attendance"], ["adm-overtime", "Overtime & Substitute"],
-  ["adm-leaves", "Leave Recommendations"], ["adm-transfers", "Transfer Endorsements"], ["adm-incentives", "Incentive Recommendations"], ["adm-schedules", "Schedule Requests"],
+  ["adm-leaves", "Leave Requests"], ["adm-transfers", "Transfer Requests"], ["adm-incentives", "Incentive Recommendations"], ["adm-schedules", "Schedule Requests"],
   ["adm-incidents", "Incident & AWOL Reports"],
   ["adm-announcements", "Announcements"], ["adm-payroll", "Payroll Summary"], ["adm-branch-reports", "Branch Reports"], ["adm-pay-rates", "Pay Rates"],
   ["adm-maintenance", "RFID Terminal & Cards"], ["adm-profile", "Profile"],

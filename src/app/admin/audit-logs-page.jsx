@@ -17,6 +17,7 @@ import { downloadCsv } from "@/lib/portal/attendance";
 import { logAuditMovement } from "@/lib/portal/audit";
 import { SEARCH_MAX } from "@/lib/input-limits";
 import { FilterBar } from "@/components/portal/filter-bar";
+import { readableDates } from "@/lib/date-label";
 
 /*
  * Audit Logs (loadAuditLogs / exportAuditLogsCsv, public/legacy/js/admin.js):
@@ -55,7 +56,7 @@ export const AUDIT_COLUMNS = [
   { key: "module", header: "Module", className: "capitalize", cell: (l) => String(l.module || "").replaceAll("_", " ") },
   { key: "action", header: "Action", className: "capitalize", cell: (l) => String(l.action || "").replaceAll("_", " ") },
   { key: "entity", header: "Entity", className: "max-w-48 truncate text-xs text-muted-foreground", cell: (l) => `${l.entity_type || ""}${l.entity_id ? ` · ${l.entity_id}` : ""}` || "—" },
-  { key: "description", header: "Description", className: "min-w-64 whitespace-normal", cell: (l) => l.description || "No description provided." },
+  { key: "description", header: "Description", className: "min-w-64 whitespace-normal", cell: (l) => readableDates(l.description) || "No description provided." },
   {
     key: "status",
     header: "Status",

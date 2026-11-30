@@ -287,10 +287,30 @@ export const NOT_FOUND_PAGE = "page-not-found";
  * Applied when the address is first read, after the first render: rewriting the address while rendering
  * reached the router before it started ("Router action dispatched before initialization", 2026-11-25).
  */
+/** Which page to open first: the address (?page=, old ids moved), else the last one opened, else `fallback`. */
+function startPage(key, pages, fallback, moved) {
+  if (typeof window === "undefined") return fallback;
+  try {
+    let fromUrl = new URLSearchParams(window.location.search).get("page");
+    const to = fromUrl && moved ? moved[fromUrl] : null;
+    // A move that adds params (pa_section, ...) waits for the effect to write them, so the page reads them on mount.
+    if (to && typeof to !== "string" && Object.keys(to.params || {}).length) return fallback;
+    if (to) fromUrl = typeof to === "string" ? to : to.page;
+    if (fromUrl && RETIRED_PAGE_IDS.includes(fromUrl)) return NOT_FOUND_PAGE;
+    const saved = fromUrl || localStorage.getItem(key);
+    return saved && pages.includes(saved) ? saved : fallback;
+  } catch {
+    return fallback; // storage blocked
+  }
+}
+
 export function usePersistedPage(role, pages, fallback, moved = null) {
   const key = `sacs-active-page-${role}`;
-  const [page, setPageState] = React.useState(fallback);
-  const pageRef = React.useRef(fallback);
+  // The page in the address from the first render (2026-11-29): the portal mounts only on the client, after the
+  // session is ready, so reading it here is safe; starting on `fallback` mounted the dashboard first on every page
+  // and fired its API calls too. The effect below still rewrites moved addresses and stamps the history entry.
+  const [page, setPageState] = React.useState(() => startPage(key, pages, fallback, moved));
+  const pageRef = React.useRef(page);
 
   const urlWithPage = (next) => {
     const params = new URLSearchParams(window.location.search);
