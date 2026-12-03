@@ -47,12 +47,13 @@ function ArrangeDialog({ open, initial, proposal = null, teachers, onClose, onSa
   const { notify } = usePortalSession();
   const [f, setF] = React.useState(EMPTY);
   const [found, setFound] = React.useState(null); // { suggestions, cap, future }
+  const [query, setQuery] = React.useState("");
   const [error, setError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   React.useEffect(() => {
     if (!open) return;
     setF(proposal ? { ...EMPTY, absent: proposal.absent_employee_id, date: proposal.sub_date, start: String(proposal.start_time).slice(0, 5), end: String(proposal.end_time).slice(0, 5), periods: String(proposal.periods) } : { ...EMPTY, ...(initial || {}) });
-    setFound(null); setError("");
+    setFound(null); setError(""); setQuery("");
   }, [open, initial, proposal]);
   const set = (k) => (v) => { setF((c) => ({ ...c, [k]: v?.target ? v.target.value : v, ...(k === "absent" || k === "date" ? { substitute: "" } : {}) })); if (k === "absent" || k === "date" || k === "periods") setFound(null); };
 
@@ -121,18 +122,35 @@ function ArrangeDialog({ open, initial, proposal = null, teachers, onClose, onSa
           </>)}
           <div className="space-y-2 sm:col-span-2">
             <Button type="button" variant="outline" size="sm" onClick={find}><UsersIcon aria-hidden="true" />Find substitutes</Button>
-            {found ? (found.suggestions.length ? (
-              <ul className="space-y-1" aria-label="Suggested substitutes" data-testid="sub-suggestions">
-                {found.suggestions.map((s) => (
-                  <li key={s.id}>
-                    <label className="flex items-center gap-2 text-sm">
-                      <input type="radio" name="sub-pick" value={s.id} checked={f.substitute === s.id} onChange={() => setF((c) => ({ ...c, substitute: s.id }))} />
-                      {s.full_name} <span className="text-xs text-muted-foreground">({s.week_periods} of {found.cap} periods this week)</span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="text-sm text-muted-foreground">No teacher fits: same level and branch, tapped in, not on leave, under {found.cap} periods a week.</p>) : null}
+            {found ? (found.suggestions.length ? (() => {
+              // Many teachers (2026-12-03): search + a scrolling list; the picked one stays shown while searching.
+              const q = query.trim().toLowerCase();
+              const shown = found.suggestions.filter((s) => !q || s.id === f.substitute || s.full_name.toLowerCase().includes(q));
+              const n = found.suggestions.length;
+              return (
+                <div className="space-y-2">
+                  <p className="text-xs text-muted-foreground">{n} teacher{n === 1 ? "" : "s"} fit · fewest periods this week first</p>
+                  {n > 5 ? <Input type="search" aria-label="Search teachers" placeholder="Search teacher" value={query} onChange={(e) => setQuery(e.target.value)} /> : null}
+                  <ul className="max-h-64 divide-y overflow-y-auto rounded-md border" aria-label="Suggested substitutes" data-testid="sub-suggestions">
+                    {shown.map((s) => {
+                      const picked = f.substitute === s.id;
+                      const pct = Math.min(100, Math.round((s.week_periods / (found.cap || 1)) * 100));
+                      return (
+                        <li key={s.id}>
+                          <label className={cn("flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-muted/60", picked && "bg-primary/10")}>
+                            <input type="radio" name="sub-pick" value={s.id} checked={picked} onChange={() => setF((c) => ({ ...c, substitute: s.id }))} />
+                            <span className="min-w-0 flex-1 truncate font-medium">{s.full_name}</span>
+                            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{s.week_periods}/{found.cap} periods</span>
+                            <span className="hidden h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-muted sm:block" aria-hidden="true"><span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} /></span>
+                          </label>
+                        </li>
+                      );
+                    })}
+                    {shown.length ? null : <li className="px-3 py-2 text-sm text-muted-foreground">No teacher matches &ldquo;{query.trim()}&rdquo;.</li>}
+                  </ul>
+                </div>
+              );
+            })() : <p className="text-sm text-muted-foreground">No teacher fits: same level and branch, tapped in, not on leave, under {found.cap} periods a week.</p>) : null}
             {found?.future ? <p className="text-xs text-muted-foreground">A future date: the tap check waits for the day; the taps still decide the pay.</p> : null}
           </div>
         </div>
