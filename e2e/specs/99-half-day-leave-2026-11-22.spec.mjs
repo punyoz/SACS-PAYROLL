@@ -10,6 +10,7 @@ import { main, settle } from "../support/portal.mjs";
 import { api, choose, confirm, manilaDay, pickDate, refresh, newRequest, requestTab, shownDay } from "../support/flow.mjs";
 import { db, profileByEmail, rows } from "../support/db.mjs";
 import { ACCOUNTS } from "../accounts.mjs";
+import { PROOFS, PROOF_FILE } from "../support/proof.mjs";
 
 const REASON = `E2E half day ${Date.now()}`;
 
@@ -42,6 +43,7 @@ test("half-day leave: the employee files the afternoon, HR approves half a day, 
     await choose(page, form.getByRole("combobox").first(), "Sick Leave");
     await pickDate(page, form.getByLabel("Date", { exact: true }), day);
     await form.getByPlaceholder("State the reason for your leave request").fill(REASON);
+    await form.locator("#leave-proof").setInputFiles(PROOF_FILE);
     await form.getByRole("button", { name: /Submit/ }).click();
     await settle(page);
     saved = await rows(db().from("leave_requests").select("id,status,start_date,end_date,half_day").eq("employee_id", emp.id).eq("reason", REASON).single());
@@ -51,7 +53,7 @@ test("half-day leave: the employee files the afternoon, HR approves half a day, 
   });
 
   await step(page, "Server > a half day across two days or a bad half is refused", async () => {
-    const bad = await api(page, "POST", "/api/me/leave-requests", { leave_type: "Sick Leave", pay_status: "with_pay", start_date: day, end_date: day, half_day: "noon", reason: "E2E bad half" });
+    const bad = await api(page, "POST", "/api/me/leave-requests", { proofs: PROOFS, leave_type: "Sick Leave", pay_status: "with_pay", start_date: day, end_date: day, half_day: "noon", reason: "E2E bad half" });
     expect(bad.status).toBe(400);
     expect(bad.data.error).toBe("Choose the morning (AM) or the afternoon (PM).");
   });

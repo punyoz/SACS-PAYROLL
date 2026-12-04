@@ -64,7 +64,9 @@ test("HR: Action needed, Employment column and filters, a dated change, the rule
   await page.goto("/hr?page=hr-classification-rules");
   await settle(page);
   await expect(page.getByText("Leave credits", { exact: true })).toBeVisible();
-  await expect(page.getByText("Pending policy manual").first()).toBeVisible();
+  // 2026-12-04: Regular 5 / Probationary 3 is school policy, shown read-only (no inputs, no Save).
+  await expect(page.getByTestId("leave-credit-days").first()).toContainText("school policy");
+  await expect(page.getByRole("button", { name: "Save leave credits" })).toHaveCount(0);
   await shot(page, "05-status-and-leave-rules");
 
   // The server: a silent change through the 201 edit is refused.

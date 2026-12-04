@@ -15,6 +15,7 @@ import { main, settle } from "../support/portal.mjs";
 import { api, choose, manilaDay, pickDate, newRequest, requestTab, shownDay } from "../support/flow.mjs";
 import { db, rows, psql, profileByEmail } from "../support/db.mjs";
 import { ACCOUNTS } from "../accounts.mjs";
+import { PROOF_FILE } from "../support/proof.mjs";
 
 const OUT = join(process.cwd(), "screenshots", "2026-11-22-part-b");
 mkdirSync(OUT, { recursive: true });
@@ -57,6 +58,7 @@ test("employee files, cancels; duplicates and over-limit refused; HR approves an
   await otForm.locator("#ot-start").fill("17:00");
   await otForm.locator("#ot-end").fill("19:00");
   await otForm.locator("#ot-reason").fill("E2E part B: grade encoding");
+  await otForm.locator("#ot-proof").setInputFiles(PROOF_FILE);
   await otForm.getByRole("button", { name: "File overtime request" }).click();
   // Filed: the dialog closes and the Overtime tab shows it.
   const card = main(page).getByTestId("my-overtime-requests");

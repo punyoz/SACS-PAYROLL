@@ -199,7 +199,7 @@ test("API fields: wrong type, oversized and empty values are refused server-side
   const loanBase = { action: "create_loan", employee_id: ana.id, loan_type: "salary_loan", principal: 1000, number_of_payrolls: 2, date_granted: "2026-10-20", start_period: "2026-11-16" };
   const empBase = {
     first_name: "Probe", last_name: "Tester", email: "probe.tester@e2e.test", date_of_birth: "1990-01-01", sex: "Male", civil_status: "Single",
-    employee_type: "Non-Teaching", employment_type: "Full-time", employment_status: "Regular", employee_status: "Active", position: "Employee",
+    employee_type: "Non-Teaching", employment_type: "Full-time", employment_status: "Regular", employee_status: "Active", position: "Staff",
     date_hired: "2024-01-01", basic_salary: 20000, address: "12 Rizal St, Pasig City", cp_number: "09171234567", sss_number: "1234567890",
     philhealth_number: "123456789012", pagibig_number: "123456789012", tin_number: "123456789", branch_id: branch.id,
     emergency_contact_name: "Maria Tester", emergency_contact_relationship: "Parent", emergency_contact_number: "09181234567", emergency_contact_address: "45 Rizal Ave, Pasig City",

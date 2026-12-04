@@ -8,6 +8,7 @@ import { main, settle } from "../support/portal.mjs";
 import { choose, manilaDay } from "../support/flow.mjs";
 import { db, profileByEmail, psql, rows } from "../support/db.mjs";
 import { ACCOUNTS } from "../accounts.mjs";
+import { PROOF_FILE } from "../support/proof.mjs";
 
 const setPaused = (value) => db().from("system_config").update({ value }).eq("section", "automation").eq("key", "paused");
 
@@ -69,6 +70,7 @@ test("attendance flags: a missing tap is flagged, shown to the employee, fixed b
       await dialog.locator("#corr-out").fill("17:00");
       await choose(page, dialog.locator("#corr-reason"), "Forgot to tap out");
       await dialog.locator("#corr-note").fill("Forgot to tap out at 5 pm");
+      await dialog.locator("#corr-file").setInputFiles(PROOF_FILE);
       await dialog.getByRole("button", { name: "Send request" }).click();
       await expect(dialog).toBeHidden({ timeout: 20000 });
       expect((await rows(db().from("attendance_corrections").select("status").eq("log_id", log.id))).map((c) => c.status)).toContain("pending");

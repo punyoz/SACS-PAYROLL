@@ -30,7 +30,7 @@ const mainBranch = async () => rows(db().from("branches").select("id,name").eq("
 function newEmployee(branchId, overrides = {}) {
   return {
     first_name: "Lorna", last_name: `Villanueva ${Tag}`, email: `lorna.${stamp}@e2e.test`, role: "employee", branch_id: branchId,
-    employee_type: "Teaching", position: "Teacher", employment_type: "Full-time", employment_status: "Probationary",
+    employee_type: "Teaching", position: "Faculty", employment_type: "Full-time", employment_status: "Probationary",
     employee_status: "Active", date_hired: "2026-06-01", basic_salary: 21000, date_of_birth: "1994-03-12", sex: "Female",
     civil_status: "Single", address: "12 Mabini St, Pasig City", cp_number: "09171234567", sss_number: "1234567890",
     philhealth_number: "123456789012", pagibig_number: "123456789012", tin_number: "123456789",

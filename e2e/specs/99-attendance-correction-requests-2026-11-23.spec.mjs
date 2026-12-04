@@ -10,6 +10,7 @@ import { main, settle } from "../support/portal.mjs";
 import { api, manilaDay, newRequest, requestTab, writeRemark, shownDay } from "../support/flow.mjs";
 import { db, profileByEmail, psql, rows } from "../support/db.mjs";
 import { ACCOUNTS } from "../accounts.mjs";
+import { PROOFS } from "../support/proof.mjs";
 
 const lastWeekday = (from = 1) => {
   for (let n = from; n < from + 10; n += 1) {
@@ -38,16 +39,18 @@ test("file → HR approves (day recalculated) / rejects with a preset; limits an
   await setSetting("correction_max_per_cutoff", "5");
 
   let requestId;
-  await step(page, "Employee > Leave & Overtime > New request > Attendance correction: filled in from the day", async () => {
-    monitor.at("Employee > Leave & Overtime > Attendance correction");
+  await step(page, "Employee > Leave & Overtime > New request has no Attendance correction type (2026-12-04: filed from My Attendance)", async () => {
+    monitor.at("Employee > Leave & Overtime > New request");
     await as(page, "employee2", "emp-leave");
     await settle(page);
-    await newRequest(page, "correction");
+    await newRequest(page, "leave");
     const dialog = page.getByRole("dialog", { name: "New request" });
-    await dialog.getByTestId("correction-by-date").locator("#corr-date").click();
+    await dialog.locator("#new-request-type").click();
+    await expect(page.getByRole("option", { name: "Overtime" })).toBeVisible();
+    await expect(page.getByRole("option", { name: "Attendance correction" })).toHaveCount(0);
     await page.keyboard.press("Escape");
-    // The form itself (date picking is covered elsewhere): file through the API with the same fields.
-    const filed = await api(page, "POST", "/api/attendance/corrections", { log_id: logId, fix_type: "missing_in", time_in: "07:55", time_out: "17:05", reason_code: "card_not_working" });
+    // The form itself (My Attendance > Request correction, in 99-part-e-attendance-flags): file through the API with the same fields.
+    const filed = await api(page, "POST", "/api/attendance/corrections", { proofs: PROOFS, log_id: logId, fix_type: "missing_in", time_in: "07:55", time_out: "17:05", reason_code: "card_not_working" });
     expect(filed.status, JSON.stringify(filed.data)).toBe(200);
     requestId = filed.data.correction.id;
     const usage = await api(page, "GET", `/api/attendance/corrections?usage=1&date=${day}`);
@@ -60,17 +63,17 @@ test("file → HR approves (day recalculated) / rejects with a preset; limits an
   });
 
   await step(page, "Rules: one open request per day; the limit per cutoff; the filing window; times on the day", async () => {
-    expect((await api(page, "POST", "/api/attendance/corrections", { log_id: logId, fix_type: "missing_in", time_in: "08:00", time_out: "17:00", reason_code: "forgot_in" })).status).toBe(409);
+    expect((await api(page, "POST", "/api/attendance/corrections", { proofs: PROOFS, log_id: logId, fix_type: "missing_in", time_in: "08:00", time_out: "17:00", reason_code: "forgot_in" })).status).toBe(409);
     await setSetting("correction_max_per_cutoff", "1");
-    const over = await api(page, "POST", "/api/attendance/corrections", { log_id: logId2, fix_type: "missing_in", time_in: "08:00", time_out: "17:00", reason_code: "forgot_in" });
+    const over = await api(page, "POST", "/api/attendance/corrections", { proofs: PROOFS, log_id: logId2, fix_type: "missing_in", time_in: "08:00", time_out: "17:00", reason_code: "forgot_in" });
     expect(over.status).toBe(400);
     expect(over.data.error).toMatch(/used all 1 correction requests/);
     await setSetting("correction_max_per_cutoff", "5");
     const old = await plantAbsent(bea, lastWeekday(20));
-    const late = await api(page, "POST", "/api/attendance/corrections", { log_id: old, fix_type: "missing_in", time_in: "08:00", time_out: "17:00", reason_code: "forgot_in" });
+    const late = await api(page, "POST", "/api/attendance/corrections", { proofs: PROOFS, log_id: old, fix_type: "missing_in", time_in: "08:00", time_out: "17:00", reason_code: "forgot_in" });
     expect(late.status).toBe(400);
     expect(late.data.error).toMatch(/File it within 3 working days/);
-    const backwards = await api(page, "POST", "/api/attendance/corrections", { log_id: logId2, fix_type: "missing_in", time_in: "17:00", time_out: "08:00", reason_code: "forgot_in" });
+    const backwards = await api(page, "POST", "/api/attendance/corrections", { proofs: PROOFS, log_id: logId2, fix_type: "missing_in", time_in: "17:00", time_out: "08:00", reason_code: "forgot_in" });
     expect(backwards.status).toBe(400);
     // The employee sees no evidence and decides nothing.
     expect((await api(page, "GET", `/api/attendance/corrections?evidence=${requestId}`)).status).toBe(403);
@@ -112,7 +115,7 @@ test("file → HR approves (day recalculated) / rejects with a preset; limits an
 
   await step(page, "Reject with a preset: the day goes back to what the taps say", async () => {
     await as(page, "employee2", "emp-leave");
-    const filed = await api(page, "POST", "/api/attendance/corrections", { log_id: logId2, fix_type: "missing_in", time_in: "08:00", time_out: "17:00", reason_code: "other", reason: "I was at the seminar" });
+    const filed = await api(page, "POST", "/api/attendance/corrections", { proofs: PROOFS, log_id: logId2, fix_type: "missing_in", time_in: "08:00", time_out: "17:00", reason_code: "other", reason: "I was at the seminar" });
     expect(filed.status, JSON.stringify(filed.data)).toBe(200);
     await as(page, "hr", "hr-leaves");
     const noRemark = await api(page, "PATCH", "/api/attendance/corrections", { correction_id: filed.data.correction.id, decision: "reject" });

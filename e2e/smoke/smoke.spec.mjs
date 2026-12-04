@@ -15,6 +15,7 @@ import { expectHealthy, main, navTo, settle } from "../support/portal.mjs";
 import { api, confirm, manilaDay, writeRemark, requestTab } from "../support/flow.mjs";
 import { db, profileByEmail, rows } from "../support/db.mjs";
 import { ACCOUNTS, BRANCH_MAIN, ROLES } from "../accounts.mjs";
+import { PROOFS } from "../support/proof.mjs";
 
 const PERIOD = "October 1-15, 2026";
 const LABEL = { super_admin: "Super Admin", admin: "Admin", hr: "HR", accountant: "Accountant", employee: "Employee" };
@@ -129,7 +130,7 @@ test("smoke: the Employee files a leave request and cancels it", async ({ page }
   await step(page, "Employee > Leave & Overtime > file, then Cancel", async () => {
     await as(page, "employee", "emp-leave");
     await settle(page);
-    const filed = await api(page, "POST", "/api/me/leave-requests", { leave_type: "Vacation Leave", pay_status: "with_pay", start_date: start, end_date: start, reason });
+    const filed = await api(page, "POST", "/api/me/leave-requests", { proofs: PROOFS, leave_type: "Vacation Leave", pay_status: "with_pay", start_date: start, end_date: start, reason });
     expect([200, 201], JSON.stringify(filed.data)).toContain(filed.status);
     const [row] = await rows(db().from("leave_requests").select("id,status").eq("reason", reason));
     expect(row, "the request reached the database").toBeTruthy();
@@ -144,7 +145,7 @@ test("smoke: the Employee files an overtime request and cancels it on the page",
   await step(page, "Employee > Leave & Overtime > Overtime > file, then Cancel", async () => {
     await as(page, "employee", "emp-leave");
     await settle(page);
-    const filed = await api(page, "POST", "/api/me/overtime-requests", { request_date: date, planned_start: "17:00", planned_end: "18:00", reason: "E2E smoke overtime" });
+    const filed = await api(page, "POST", "/api/me/overtime-requests", { proofs: PROOFS, request_date: date, planned_start: "17:00", planned_end: "18:00", reason: "E2E smoke overtime" });
     expect(filed.status, JSON.stringify(filed.data)).toBe(201);
     await page.reload();
     await settle(page);

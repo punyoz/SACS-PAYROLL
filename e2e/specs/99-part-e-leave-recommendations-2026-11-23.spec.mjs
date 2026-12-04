@@ -10,6 +10,7 @@ import { main, settle } from "../support/portal.mjs";
 import { api, manilaDay } from "../support/flow.mjs";
 import { db, profileByEmail, rows } from "../support/db.mjs";
 import { ACCOUNTS } from "../accounts.mjs";
+import { PROOFS } from "../support/proof.mjs";
 
 const weekdayFrom = (n) => {
   for (let d = n; d < n + 10; d += 1) {
@@ -29,7 +30,7 @@ test("leave recommendation: filled by the system, straight to HR (Admin view onl
 
   await step(page, "Employee files a leave: the system's recommendation goes straight to HR", async () => {
     await as(page, "employee", "emp-leave");
-    const filed = await api(page, "POST", "/api/me/leave-requests", { leave_type: "Vacation Leave", pay_status: "with_pay", start_date: day, end_date: day, reason });
+    const filed = await api(page, "POST", "/api/me/leave-requests", { proofs: PROOFS, leave_type: "Vacation Leave", pay_status: "with_pay", start_date: day, end_date: day, reason });
     expect(filed.status, JSON.stringify(filed.data)).toBe(201);
     leaveId = filed.data.request.id;
     const [rec] = await rows(db().from("automation_actions").select("status,kind,data").eq("module", "leave_recommendations").eq("entity_type", "leave_request").eq("entity_id", String(leaveId)));

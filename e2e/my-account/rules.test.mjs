@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { as } from "../../scripts/demo/local-api.mjs";
 import { context } from "../../scripts/demo/build-local.mjs";
 import { database } from "../../scripts/demo/db.mjs";
+import { PROOFS } from "../support/proof.mjs";
 
 const local = database("local");
 const { by } = await context();
@@ -31,7 +32,7 @@ const RUN = 30 + (Math.floor(Date.now() / 1000) % 40000);
 /** File a leave as `who` weeks ahead (the advance rule), returning its id. */
 async function fileLeave(who, offset) {
   const start = addDays(today, RUN + offset);
-  const res = await as(P(who)).post("/api/me/leave-requests", { leave_type: "Vacation Leave", start_date: start, end_date: start, reason: "Part F test leave" });
+  const res = await as(P(who)).post("/api/me/leave-requests", { proofs: PROOFS, leave_type: "Vacation Leave", start_date: start, end_date: start, reason: "Part F test leave" });
   assert.equal(res.status, 201, `file leave as ${who}: ${JSON.stringify(res.data).slice(0, 300)}`);
   return res.data.request.id;
 }
