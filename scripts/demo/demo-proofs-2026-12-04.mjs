@@ -18,15 +18,15 @@ const apply = args.includes("--apply");
 const db = database(target);
 
 const ROWS = `
-  SELECT 'leave' AS kind, l.id, l.employee_id, p.full_name, l.leave_type AS what, l.start_date::TEXT AS day
+  SELECT 'leave' AS kind, l.id::TEXT AS id, l.employee_id, p.full_name, l.leave_type AS what, l.start_date::TEXT AS day
   FROM leave_requests l JOIN profiles p ON p.id = l.employee_id
   WHERE p.is_demo AND l.status IN ('pending_admin', 'pending_accountant') AND l.proof_path IS NULL AND COALESCE(l.proof_url, '') = ''
   UNION ALL
-  SELECT 'overtime', o.id, o.employee_id, p.full_name, 'Overtime', o.request_date::TEXT
+  SELECT 'overtime', o.id::TEXT, o.employee_id, p.full_name, 'Overtime', o.request_date::TEXT
   FROM overtime_requests o JOIN profiles p ON p.id = o.employee_id
   WHERE p.is_demo AND o.status = 'pending' AND o.proof_paths IS NULL
   UNION ALL
-  SELECT 'correction', a.id, a.employee_id, p.full_name, 'Attendance correction', a.log_date::TEXT
+  SELECT 'correction', a.id::TEXT, a.employee_id, p.full_name, 'Attendance correction', a.log_date::TEXT
   FROM attendance_corrections a JOIN profiles p ON p.id = a.employee_id
   WHERE p.is_demo AND a.status = 'pending' AND a.attachment_path IS NULL AND a.proof_paths IS NULL
   ORDER BY 4, 1`;
