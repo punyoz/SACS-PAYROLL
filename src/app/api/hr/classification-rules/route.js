@@ -4,7 +4,7 @@
  * has not set yet are defaults marked "pending policy manual".
  *
  *   GET   the rules in effect (and upcoming), legal-minimum warnings, settings
- *   POST  { kind: "leave", effective_from, note?, rows: [{ leave_type, employee_type, employment_status, employment_type, days_per_year }] }
+ *   POST  { kind: "leave" } is refused: leave credits are school policy (Regular 5, Probationary 3), read-only since 2026-12-04
  *         { kind: "pay", effective_from, note?, rows: [{ employee_type, employment_status, employment_type, pay_basis, overtime_allowed, subsidy_eligible, incentive_eligible, loan_eligible }] }
  *         { kind: "settings", values: { probation_months, probation_reminder_days, contract_reminder_days } }
  *         { kind: "loan_limit", multiplier }   the cash advance salary limit (20261126050000; pending policy manual)
@@ -160,27 +160,9 @@ export async function POST(request) {
     }
 
     if (body.kind === "leave") {
-      const insert = [];
-      for (const r of rows) {
-        const days = Number(r.days_per_year);
-        if (r.leave_type !== POOL_LEAVE_TYPE && !CREDIT_LEAVE_TYPES.includes(r.leave_type)) return NextResponse.json({ error: "Unknown leave type." }, { status: 400 });
-        if (!Number.isFinite(days) || days < 0 || days > 366 || Math.round(days * 2) !== days * 2) {
-          return NextResponse.json({ error: `${r.leave_type}: days must be 0 to 366, in half days.` }, { status: 400 });
-        }
-        // Category × Status (stored as the Full-time row; no part-time employees, 2026-11-23).
-        insert.push({ leave_type: r.leave_type, employee_type: r.employee_type, employment_status: r.employment_status, employment_type: "Full-time",
-          days_per_year: days, effective_from: effectiveFrom, note, created_by: guard.userId, created_by_name: by });
-      }
-      const saved = await supabase.from("leave_credit_rules").upsert(insert, { onConflict: "leave_type,employee_type,employment_status,employment_type,effective_from" });
-      if (saved.error) return NextResponse.json({ error: sanitizeError(saved.error) }, { status: 400 });
-      const after = await loadLeaveRules(supabase);
-      const warnings = legalMinimumWarnings(after, effectiveFrom);
-      await appendAuditLog({ actor: guard, module: "employees", action: "leave_credit_rules_change", entity_type: "leave_credit_rules", entity_id: effectiveFrom, status: "success", source: "api",
-        description: `Leave credits from ${effectiveFrom} saved by ${by}: ${insert.length} value${insert.length === 1 ? "" : "s"}${note ? ` (${note})` : ""}${warnings.length ? `; ${warnings.length} combination${Number(warnings.length) === 1 ? "" : "s"} below the 5-day service incentive leave` : ""}.`,
-        metadata: { effective_from: effectiveFrom, rows: insert.map(({ created_by, created_by_name, ...r }) => r), warnings } });
-      return NextResponse.json({ success: true, warnings });
+      // Panel revision 2026-12-04: Regular 5 / Probationary 3 is school policy, shown read-only.
+      return NextResponse.json({ error: "Leave credits are school policy (Regular 5, Probationary 3 days a year) and cannot be changed here." }, { status: 403 });
     }
-
     if (body.kind === "pay") {
       const insert = [];
       for (const r of rows) {

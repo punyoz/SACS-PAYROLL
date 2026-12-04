@@ -6,7 +6,8 @@
  */
 
 export const CATEGORY_OPTIONS = ["Teaching", "Non-Teaching"];
-export const EMPLOYMENT_STATUS_OPTIONS = ["Regular", "Probationary", "Provisional", "Contractual"];
+// Panel revision 2026-12-04: Regular or Probationary only. Old Provisional / Contractual values stay in the history.
+export const EMPLOYMENT_STATUS_OPTIONS = ["Regular", "Probationary"];
 // The school has no part-time employees (2026-11-23): everyone is Full-time; the field is not shown.
 export const EMPLOYMENT_TYPE_OPTIONS = ["Full-time"];
 // Yearly credits. Maternity, paternity and other statutory leaves are filed per
@@ -24,12 +25,37 @@ export const POOL_LEAVE_TYPE = "Leave Credits";
 export const PAY_BASIS_LABELS = { monthly: "Monthly salary" };
 /** HR settings (system_config, section "hr"), pending the policy manual. */
 export const HR_SETTINGS = {
-  probation_months: { label: "Probation length (months)", min: 1, max: 24, fallback: 6 },
+  // Non-teaching only (Labor Code Art. 296: 6 months); teachers serve TEACHING_PROBATION_YEARS.
+  probation_months: { label: "Non-teaching probation length (months)", min: 1, max: 24, fallback: 6 },
   probation_reminder_days: { label: "Remind HR before probation ends (days)", min: 1, max: 120, fallback: 30 },
-  contract_reminder_days: { label: "Remind HR before a contract ends (days)", min: 1, max: 120, fallback: 30 },
-  // 2026-11-23: Regular credits (5 / 5) for anyone with this much service, from that date.
-  regular_credits_after_months: { label: "Regular leave credits after (months of service)", min: 1, max: 60, fallback: 12 },
+  contract_reminder_days: { label: "Remind HR before a teacher's yearly contract renewal (days)", min: 1, max: 120, fallback: 30 },
 };
+
+/**
+ * Panel revision 2026-12-04 (school manual, "Probationary period"): a teacher's probation is
+ * not more than three consecutive years, on a contract renewed every year; then Regular.
+ */
+export const TEACHING_PROBATION_YEARS = 3;
+
+/**
+ * Where a probationary employee is in the probation, from the start (the date hired, or the
+ * latest change to Probationary). Teaching: { year: 1..3, ends_on }; Non-Teaching: { ends_on }.
+ * Null when not Probationary or the start is unknown.
+ */
+export function probationInfo({ employee_type, employment_status, probation_start }, todayKey, probationMonths = 6) {
+  if (employment_status !== "Probationary" || !/^\d{4}-\d{2}-\d{2}/.test(String(probation_start || ""))) return null;
+  const start = String(probation_start).slice(0, 10);
+  if (employee_type !== "Teaching") return { ends_on: addMonths(start, probationMonths) };
+  let done = 0;
+  while (done < TEACHING_PROBATION_YEARS && addMonths(start, 12 * (done + 1)) <= todayKey) done += 1;
+  return { year: Math.min(done + 1, TEACHING_PROBATION_YEARS), ends_on: addMonths(start, 12 * TEACHING_PROBATION_YEARS) };
+}
+
+/** "Probationary: Year 2" for a teacher, "Probationary" otherwise; other statuses as they are. */
+export function statusLabel(c, todayKey, probationMonths) {
+  const info = probationInfo(c, todayKey, probationMonths);
+  return info?.year ? `Probationary: Year ${info.year}` : (c?.employment_status || "");
+}
 
 export const CLASSIFICATION_FIELDS = ["employee_type", "employment_status", "on_payroll", "contract_end_date"];
 /** Refusal for an edit that changes them silently: they change with a date and a reason. */
@@ -121,13 +147,14 @@ const halfDown = (n) => Math.floor(n * 2 + 1e-9) / 2;
  * The year is cut where the classification changes (and starts on the hire
  * date): each part earns its rule's days × (days in the part / days in the
  * year).
- * Rounded down to the half day. A per-employee override for the year (the
- * latest one) replaces the computed days. The grant is automatic: nothing is
- * stored, the credits follow the rules and the history.
+ * Rounded down to the half day. The grant is automatic: nothing is stored,
+ * the credits follow the rules and the status history (Regular 5, Probationary 3;
+ * no per-employee override since 2026-12-04, and no early Regular credits: an
+ * employee earns the Regular rule from the day they become Regular).
  *
  * @returns {{ [leaveType]: { days, computed, override: object|null, parts: object[] } }}
  */
-export function leaveEntitlement({ rules, overrides = [], current, changes = [], year, dateHired = null, separatedOn = null, regularAfterMonths = 12 }) {
+export function leaveEntitlement({ rules, current, changes = [], year, dateHired = null, separatedOn = null, regularAfterMonths = null }) {
   const yearStart = `${year}-01-01`;
   const yearEnd = `${year}-12-31`;
   const yearDays = dayNumber(yearEnd) - dayNumber(yearStart) + 1;
@@ -161,9 +188,7 @@ export function leaveEntitlement({ rules, overrides = [], current, changes = [],
       return { from: part.from, to: part.to, classification: part.classification, rule_days: Number(rule?.days_per_year) || 0, hours_factor: hoursFactor, earned };
     });
     const computed = halfDown(total);
-    const override = overrides.filter((o) => o.leave_type === leaveType && Number(o.year) === Number(year))
-      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0] || null;
-    out[leaveType] = { days: override ? Number(override.days) : computed, computed, override, parts: lines };
+    out[leaveType] = { days: computed, computed, override: null, parts: lines };
   }
   return out;
 }

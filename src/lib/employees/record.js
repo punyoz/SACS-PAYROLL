@@ -16,6 +16,7 @@
 
 import { normalizeRoleEmail, normalizeText } from "@/lib/auth/normalize";
 import { PERSON_NAME_PATTERN, PERSON_NAME_RULE } from "@/lib/person-name";
+import { positionCategoryError } from "@/lib/hr/positions";
 import { EMAIL_MAX, NAME_PART_MAX, POSITION_MAX, SALARY_MAX, TIN_RULE, digitsOrNull, isTinLength, pesoLimit } from "@/lib/input-limits";
 
 export const SEX_OPTIONS = ["Male", "Female"];
@@ -24,7 +25,8 @@ export const CIVIL_STATUS_OPTIONS = ["Single", "Married", "Widowed", "Legally Se
 export const EMPLOYMENT_TYPE_OPTIONS = ["Full-time"];
 export const STAFF_GROUP_OPTIONS = ["Maintenance"];
 // "Substitute" is not a status: the school uses its own employees as substitutes (Part C, 2026-11-20).
-export const EMPLOYMENT_STATUS_OPTIONS = ["Regular", "Probationary", "Provisional", "Contractual"];
+// Panel revision 2026-12-04: Regular or Probationary only (Provisional and Contractual retired; history keeps them).
+export const EMPLOYMENT_STATUS_OPTIONS = ["Regular", "Probationary"];
 export const EMPLOYEE_TYPE_OPTIONS = ["Teaching", "Non-Teaching"];
 export const ACCOUNT_STATUS_OPTIONS = ["Active", "Pending", "On Leave", "Inactive"];
 // profiles_suffix_valid; the form's Suffix list.
@@ -176,6 +178,8 @@ export function validateEmployeeRecord(record, { creating = false, today = new D
     return "Enter a valid email address.";
   }
   if (record.position.length > POSITION_MAX) return `Position must be at most ${POSITION_MAX} characters.`;
+  const positionMismatch = positionCategoryError(record.employee_type, record.position);
+  if (positionMismatch) return positionMismatch;
 
   const todayUtc = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
   const birthDate = parseIsoDate(record.date_of_birth);
@@ -189,13 +193,6 @@ export function validateEmployeeRecord(record, { creating = false, today = new D
   if (!hiredDate) return "Date hired is not a valid date.";
   if (yearsBetween(birthDate, hiredDate) < MIN_WORKING_AGE) {
     return `Date hired must be on or after the employee's ${MIN_WORKING_AGE}th birthday.`;
-  }
-
-  // A contract has an end date (HR is reminded before it, 20261121010000).
-  if (record.employment_status === "Contractual" && creating) {
-    const end = parseIsoDate(record.contract_end_date);
-    if (!end) return "Contract end date is required for a Contractual employee.";
-    if (end < hiredDate) return "Contract end date must be on or after the date hired.";
   }
 
   if (creating || Number.isFinite(record.basic_salary)) {

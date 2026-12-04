@@ -18,7 +18,6 @@ import { PAY_BASIS_LABELS } from "@/lib/employees/classification";
 const today = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
 // Category × Status (no part-time employees, 2026-11-23).
 const comboLabel = (r) => `${r.employee_type} · ${r.employment_status}`;
-const pending = (note) => /pending policy manual/i.test(String(note || ""));
 const SHORT = { "Vacation Leave": "Vacation", "Sick Leave": "Sick", "Emergency Leave": "Emergency", "Leave Credits": "Leave credits (days per year)" };
 const WHO = { female: "Female employees", married_male: "Married male employees", any: "Any employee" };
 const FLAGS = [["overtime_allowed", "Overtime"], ["subsidy_eligible", "Subsidies"], ["incentive_eligible", "Incentives"], ["loan_eligible", "Cash advances"]];
@@ -73,10 +72,6 @@ export function ClassificationRulesPage({ refreshKey }) {
     }
   }
 
-  const saveLeave = () => save("leave", {
-    effective_from: from.leave, note: note.leave,
-    rows: leave.flatMap((r) => data.leave_types.map((t) => ({ leave_type: t, employee_type: r.employee_type, employment_status: r.employment_status, employment_type: r.employment_type, days_per_year: Number(r.values[t]) }))),
-  });
   const savePay = () => save("pay", {
     effective_from: from.pay, note: note.pay,
     rows: pay.map(({ employee_type, employment_status, employment_type, pay_basis, overtime_allowed, subsidy_eligible, incentive_eligible, loan_eligible }) =>
@@ -89,7 +84,6 @@ export function ClassificationRulesPage({ refreshKey }) {
       : <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2Icon className="size-4 animate-spin" aria-hidden="true" />Loading…</p>;
   }
 
-  const anyPending = data.leave.some((r) => Object.values(r.days).some((d) => pending(d?.note)));
   return (
     <div className="space-y-6">
       {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
@@ -108,9 +102,10 @@ export function ClassificationRulesPage({ refreshKey }) {
         <CardHeader>
           <CardTitle>Leave credits</CardTitle>
           <CardDescription>
-            One total a year per category and status, shared by vacation, sick and emergency leave (half a day uses 0.5).
-            From the 1-year service anniversary the Regular total applies, pro-rated for the rest of the year. New hires get a share from their hire date.
-            Granted automatically every January 1. Statutory leaves (below) never use it.{anyPending ? " Defaults are pending the policy manual." : ""}
+            School policy (read-only): Regular 5 days a year, Probationary 3, set automatically from the employee&apos;s status; never changed per employee.
+            One total shared by vacation, sick and emergency leave (half a day uses 0.5). When probation ends the employee becomes Regular automatically
+            and gets the Regular total from that date, pro-rated for the rest of the year. New hires get a share from their hire date.
+            Granted automatically every January 1. Statutory leaves (below) never use it.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -124,16 +119,14 @@ export function ClassificationRulesPage({ refreshKey }) {
                 </tr>
               </thead>
               <tbody>
-                {leave.map((r, i) => (
+                {leave.map((r) => (
                   <tr key={comboLabel(r)} className="border-b last:border-0">
                     <th scope="row" className="py-1.5 pr-3 text-left font-normal whitespace-nowrap">
                       {comboLabel(r)}
-                      {data.leave_types.some((t) => pending(r.days[t]?.note)) ? <StatusBadge tone="gold" className="ml-2" dot={false}>Pending policy manual</StatusBadge> : null}
                     </th>
                     {data.leave_types.map((t) => (
-                      <td key={t} className="px-2 py-1.5">
-                        <Input aria-label={`${comboLabel(r)}: ${t} days per year`} inputMode="decimal" className="h-8 w-20 tabular-nums" disabled={!canEdit}
-                          value={r.values[t]} onChange={(e) => setLeave((rows) => rows.map((x, j) => (j === i ? { ...x, values: { ...x.values, [t]: e.target.value } } : x)))} />
+                      <td key={t} className="px-2 py-1.5 tabular-nums" data-testid="leave-credit-days">
+                        {r.values[t]} <span className="text-xs text-muted-foreground">days · school policy</span>
                       </td>
                     ))}
                   </tr>
@@ -141,13 +134,6 @@ export function ClassificationRulesPage({ refreshKey }) {
               </tbody>
             </table>
           </div>
-          {canEdit ? (
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="space-y-1.5"><Label htmlFor="leave-from">Applies from</Label><DatePicker id="leave-from" value={from.leave} onChange={(v) => setFrom((f) => ({ ...f, leave: v }))} /></div>
-              <div className="min-w-60 flex-1 space-y-1.5"><Label htmlFor="leave-note">Note</Label><Input id="leave-note" maxLength={500} placeholder="e.g. Policy manual 2027, section 4" value={note.leave} onChange={(e) => setNote((n) => ({ ...n, leave: e.target.value }))} /></div>
-              <Button onClick={saveLeave} disabled={Boolean(busy)}>{busy === "leave" ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}Save leave credits</Button>
-            </div>
-          ) : null}
         </CardContent>
       </Card>
 
@@ -242,7 +228,10 @@ export function ClassificationRulesPage({ refreshKey }) {
       <Card className="min-w-0 shadow-xs">
         <CardHeader>
           <CardTitle>Reminders and hours</CardTitle>
-          <CardDescription>HR is reminded before a probation ends and before a contract ends. Pending the policy manual.</CardDescription>
+          <CardDescription>
+            Probation: teachers 3 years on a contract renewed every year (school manual); non-teaching staff the months below (Labor Code Art. 296: 6 months
+            unless the manual says otherwise). After it the employee becomes Regular automatically. HR is reminded before each teacher&apos;s yearly renewal and before a probation ends.
+          </CardDescription>
           {canEdit ? (
             <CardAction>
               <Button onClick={() => save("settings", { values: settings })} disabled={Boolean(busy)}>{busy === "settings" ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : null}Save</Button>
