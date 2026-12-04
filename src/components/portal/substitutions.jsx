@@ -2,7 +2,7 @@
 
 import { dateLabel } from "@/lib/portal/payroll-preview";
 
-import { ItemThread } from "@/components/portal/item-thread";
+import { ItemThread, useThreadCounts } from "@/components/portal/item-thread";
 
 import * as React from "react";
 import { Loader2Icon, PlusIcon, RefreshCwIcon, UsersIcon } from "lucide-react";
@@ -196,6 +196,8 @@ export function SubstitutionsPanel({ role, refreshKey = 0 }) {
     rowLabel: (r) => `${r.substitute_name || "(teacher to pick)"} covering ${r.absent_name} · ${dateLabel(r.sub_date)} ${r.start_time}-${r.end_time}`,
   });
 
+  // The message count on each row's button, as the Admin's screens show it (2026-12-04).
+  const threadCounts = useThreadCounts("substitution", role === "hr" ? filters.rows.map((r) => r.id) : [], refreshKey);
   const columns = [
     { key: "sub_date", header: "Date", sortable: true, cell: (r) => <div><p className="font-medium">{dateLabel(r.sub_date)}</p><p className="text-xs text-muted-foreground">{r.start_time}-{r.end_time} · {r.periods} period{r.periods === 1 ? "" : "s"}</p></div> },
     { key: "who", header: "Substitute → covering", cell: (r) => <div><p className="font-medium">{r.substitute_name || <span className="text-gold-text">Pick a teacher</span>}</p><p className="text-xs text-muted-foreground">covering {r.absent_name}{r.class_section ? `, ${r.class_section}` : ""}{r.subject ? ` (${r.subject})` : ""}</p></div>, searchValue: (r) => `${r.substitute_name} ${r.absent_name}` },
@@ -203,7 +205,7 @@ export function SubstitutionsPanel({ role, refreshKey = 0 }) {
     { key: "status", header: "Status", sortable: true, cell: (r) => <div className="space-y-0.5"><StatusBadge tone={STATUS_TONE[r.status] || "muted"}>{r.status}</StatusBadge>{r.decided_by_name ? <p className="text-xs text-muted-foreground">{r.decided_by_name}{r.decision_note ? ` · ${r.decision_note}` : ""}</p> : null}</div> },
     { key: "act", header: <span className="sr-only">Actions</span>, align: "right", cell: (r) => (role !== "hr" ? null : (
       <div className="flex justify-end gap-1.5">
-        <ItemThread itemType="substitution" itemId={r.id} title={`Messages · ${r.absent_name}`} />
+        <ItemThread itemType="substitution" itemId={r.id} count={threadCounts[r.id] || 0} title={`Messages · ${r.absent_name}`} />
         {r.status !== "pending" ? null : <>
         <Button size="sm" variant="outline" className="text-destructive" onClick={() => setDeciding({ row: r, decision: "reject" })}>Reject</Button>
         {r.needs_substitute

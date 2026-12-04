@@ -45,8 +45,8 @@ test("5a. Tomas (new teacher) is sick today; HR approves; the system proposes a 
     const row = main(hr).getByTestId("substitutions").locator("tr", { hasText: "Tomas" }).first();
     await row.getByTestId("pick-substitute").click();
     const d = hr.getByTestId("arrange-substitute");
-    // A whole day proposes 8 periods; the weekly cap is 5: HR covers 3 periods.
-    await d.getByLabel("Class periods covered").fill("3");
+    // A whole day is 8 hours; the proposal is capped at the weekly cap (5 by default), so a teacher fits as proposed.
+    await expect(d.getByLabel("Class periods covered")).toHaveValue(String((await proposal()).periods));
     await d.getByRole("button", { name: "Find substitutes" }).click();
     const list = d.getByTestId("sub-suggestions");
     const search = d.getByRole("searchbox", { name: "Search teachers" });
@@ -58,6 +58,7 @@ test("5a. Tomas (new teacher) is sick today; HR approves; the system proposes a 
   const saved = await proposal();
   expect(saved.status).toBe("approved");
   expect(saved.substitute_id).toBe(person("faculty").id);
-  expect(saved.periods).toBe(3);
+  expect(saved.periods, "capped at the weekly cap").toBeLessThanOrEqual(5);
+  expect(saved.periods).toBeGreaterThan(0);
   expectNoServerErrors();
 });

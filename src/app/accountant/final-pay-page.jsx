@@ -182,6 +182,8 @@ export function FinalPayPage({ refreshKey }) {
 
   async function open(person, correction = false) {
     setSelected({ ...person, correction });
+    // The release is on or after the separation (the server refuses earlier): never default before it.
+    setReleaseOn([manilaDateKey(), String(person.separated_on || "").slice(0, 10)].sort().pop());
     setDetail({ loading: true, error: null, data: null });
     try {
       setDetail({ loading: false, error: null, data: await fetchJson(`/api/accountant/final-pay?employee_id=${encodeURIComponent(person.id)}${correction ? "&correction=1" : ""}`) });

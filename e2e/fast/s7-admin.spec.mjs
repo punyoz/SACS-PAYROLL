@@ -56,7 +56,9 @@ test("7c. HR replies in the leave's thread", async ({ browser }) => {
   if (!(await thread()).some((m) => m.body === REPLY)) {
     const hr = await open(browser, "hr", "hr-leaves");
     const history = main(hr).getByRole("table", { name: "Leave history" });
-    await history.getByRole("row").filter({ hasText: /Diego/i }).filter({ hasText: "Sick Leave" }).first().getByTestId("item-thread").click();
+    const button = history.getByRole("row").filter({ hasText: /Diego/i }).filter({ hasText: "Sick Leave" }).first().getByTestId("item-thread");
+    await expect(button, "HR sees the message count").toHaveAttribute("aria-label", /\(1\)$/);
+    await button.click();
     const d = hr.getByRole("dialog");
     await expect(d.getByTestId("thread-messages")).toContainText(ASK);
     await d.getByRole("textbox").fill(REPLY);

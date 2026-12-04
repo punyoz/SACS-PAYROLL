@@ -7,9 +7,8 @@
 //   the date -> the Accountant computes final pay (unused leave line) -> HR approves.
 import { test, expect } from "@playwright/test";
 import { db, psql, rows } from "../support/db.mjs";
-import { pickDate } from "../support/flow.mjs";
 import { addEmployee, registerCard } from "./forms.mjs";
-import { choose, expectNoServerErrors, go, main, manilaDay, open, people, person, settle } from "./lib.mjs";
+import { choose, expectNoServerErrors, go, main, manilaDay, open, people, person, settle, shownDay } from "./lib.mjs";
 import { proofFile } from "./proof.mjs";
 
 test.describe.configure({ mode: "serial" });
@@ -126,8 +125,8 @@ test("8c. Quintin never replies: ready for decision; HR separates; separated on 
     await row.getByRole("button", { name: /Compute final pay/ }).click();
     await expect(main(acct).getByTestId("final-pay-summary")).toBeVisible({ timeout: 20000 });
     await expect(main(acct).getByTestId("leave-conversion")).toContainText(/unused day/);
-    // The clock put the separation in the future; the release is on or after it.
-    await pickDate(acct, main(acct).locator("#fp-release"), (await kase("awolGone")).separation_effective);
+    // The clock put the separation in the future: the release date defaults to it, not to today.
+    await expect(main(acct).locator("#fp-release")).toContainText(shownDay((await kase("awolGone")).separation_effective));
     await main(acct).getByTestId("generate-final-pay").click();
     const saved = acct.waitForResponse((r) => r.url().includes("/api/accountant/final-pay") && r.request().method() === "POST");
     await acct.getByRole("alertdialog").getByRole("button", { name: "Submit for HR approval" }).click();

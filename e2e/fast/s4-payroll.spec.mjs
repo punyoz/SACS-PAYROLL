@@ -66,14 +66,8 @@ for (const period of PERIODS) {
     }
     await go(page, "/accountant", `ac-process&period=${encodeURIComponent(period)}`);
     const submitRun = async () => {
-      // The run card's own Recompute (a 2nd half whose 1st half changed), until none is left.
-      for (let i = 0; i < 10; i += 1) {
-        const again = main(page).getByRole("button", { name: "Recompute", exact: true }).first();
-        if (!(await again.count())) break;
-        await again.click();
-        await expect(page.getByText(/Generating .* payslip|Recomputing/).first()).toBeHidden({ timeout: 30000 });
-        await settle(page);
-      }
+      // The Needs recompute list above caught every payslip the run card flags (2026-12-04: it missed incentive ones).
+      await expect(main(page).getByRole("button", { name: "Recompute", exact: true }), "the run card has nothing left to recompute").toHaveCount(0);
       const leftOut = main(page).getByRole("button", { name: /^Left out/ }).first();
       if ((await leftOut.count()) && (await leftOut.getAttribute("aria-expanded")) === "false") await leftOut.click();
       const ack = main(page).locator('[id^="ex-ack-"]');

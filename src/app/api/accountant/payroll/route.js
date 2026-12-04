@@ -482,6 +482,8 @@ function normalizePayrollEntry(row) {
       // computation behind a 1st / 2nd half payslip, and the basic pay it
       // earned for the 13th month.
       monthly: payrollObj?.monthly && typeof payrollObj.monthly === "object" ? payrollObj.monthly : null,
+      // Kept for Needs recompute (2026-12-04: dropped here, the list missed what the run card flagged).
+      rule_incentives: payrollObj?.rule_incentives && typeof payrollObj.rule_incentives === "object" ? payrollObj.rule_incentives : null,
       basic_earned: payrollObj?.basic_earned ?? null,
       // The school's payroll sheet (src/lib/payroll/school-sheet.js): the
       // sheet's columns for this payslip, and the cash advance installments
