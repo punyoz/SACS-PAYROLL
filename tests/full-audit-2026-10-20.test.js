@@ -85,6 +85,7 @@ describe("the bell is written for real events", () => {
     const hrRoute = await import("@/app/api/hr/leave-requests/route");
     const filed = await json(employeeRoute.POST(req(who.ana, "/api/employee/leave-requests", "POST", {
       leave_type: "Vacation Leave", start_date: later(10), end_date: later(10), reason: "Family event", pay_status: "with_pay",
+      proofs: [`data:application/pdf;base64,${Buffer.from("%PDF-1.7\n%t\n").toString("base64")}`], // required since 2026-12-04
     })));
     expect(filed.status).toBe(201);
     expect(table("notifications")).toEqual([expect.objectContaining({ recipient_id: HR, kind: "leave_filed", link_page: "hr-leaves" })]);

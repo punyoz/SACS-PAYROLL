@@ -7,6 +7,7 @@
  * Super Admin never decides when a normal approver exists. Each decision is
  * audited as "fallback used" and the requester is notified.
  */
+import { ProofLinks } from "@/components/portal/proof-viewer";
 import * as React from "react";
 import { toast } from "sonner";
 import { InboxIcon } from "lucide-react";
@@ -42,7 +43,10 @@ export function FallbackPage({ refreshKey = 0, onCounts }) {
   };
 
   const columns = [
-    { key: "title", header: "Item", cell: (r) => <div className="min-w-0"><p className="font-medium">{r.title}</p><p className="text-xs text-muted-foreground">{r.detail}</p></div>, sortable: true },
+    { key: "title", header: "Item", cell: (r) => (
+      <div className="min-w-0 space-y-1"><p className="font-medium">{r.title}</p><p className="text-xs text-muted-foreground">{r.detail}</p>
+        {r.proof_count ? <ProofLinks type={r.proof_type} id={r.id} count={r.proof_count} /> : null}</div>
+    ), sortable: true },
     { key: "reason", header: "Why it waits on you", cell: (r) => <span className="text-sm">{r.reason}</span> },
     { key: "submitted_at", header: "Filed", cell: (r) => (r.submitted_at ? String(r.submitted_at).slice(0, 10) : "—"), sortable: true },
     {

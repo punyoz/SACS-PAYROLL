@@ -107,7 +107,7 @@ describe("Required employee fields", () => {
     employment_type: "Full-time",
     employment_status: "Probationary",
     employee_status: "Active",
-    position: "Employee",
+    position: "Faculty", // 2026-12-04: a Teaching employee is Faculty or Department Head
     date_hired: "2026-06-01",
     basic_salary: "18500",
     address: "123 Rizal St., Brgy. San Isidro, Antipolo City, Rizal",

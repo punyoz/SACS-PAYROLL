@@ -3,6 +3,7 @@
  * for /api/super-admin/fallback and the Super Admin dashboard's
  * "Pending actions" card (a real count, never a hard-coded 0).
  */
+import { proofPathsOf } from "@/lib/leave-requests/proof";
 import { readAllLeaveRequests } from "@/lib/leave-requests/store";
 import { activeHrIds, coveringHr } from "@/lib/rbac/routing";
 import { shapeRun } from "@/lib/payroll/runs";
@@ -28,6 +29,7 @@ export async function loadFallbackItems(supabase) {
         item_type: "leave_request", id: row.id, title: `Leave request · ${row.employee_name || hrOwners.get(row.employee_id)?.full_name}`,
         detail: `${row.leave_type || "Leave"}, ${row.start_date} to ${row.end_date}`, owner_name: row.employee_name, owner_id: row.employee_id,
         submitted_at: row.submitted_at, reason: "No other HR account is active.",
+        proof_type: "leave", proof_count: proofPathsOf(row).length,
       });
     }
   }
@@ -38,20 +40,22 @@ export async function loadFallbackItems(supabase) {
   if (hrById.size) {
     const ids = [...hrById.keys()];
     const [ot, corr] = await Promise.all([
-      fetchAllIn(() => supabase.from("overtime_requests").select("id,employee_id,request_date,planned_start,planned_end,created_at").eq("status", "pending").order("id"), "employee_id", ids),
-      fetchAllIn(() => supabase.from("attendance_corrections").select("id,employee_id,log_date,fix_type,requested_at").eq("status", "pending").not("fix_type", "is", null).order("id"), "employee_id", ids),
+      fetchAllIn(() => supabase.from("overtime_requests").select("id,employee_id,request_date,planned_start,planned_end,created_at,proof_paths").eq("status", "pending").order("id"), "employee_id", ids),
+      fetchAllIn(() => supabase.from("attendance_corrections").select("id,employee_id,log_date,fix_type,requested_at,attachment_path,proof_paths").eq("status", "pending").not("fix_type", "is", null).order("id"), "employee_id", ids),
     ]);
     for (const row of ot.data || []) {
       const owner = hrById.get(row.employee_id);
       if ((await coveringHr(supabase, { branchId: owner.branch_id, exceptId: owner.id })).length) continue;
       items.push({ item_type: "overtime_request", id: row.id, title: `Overtime request · ${owner.full_name}`, detail: `${row.request_date}, ${row.planned_start}-${row.planned_end}`,
-        owner_name: owner.full_name, owner_id: owner.id, submitted_at: row.created_at, reason: "No other HR officer covers their branch." });
+        owner_name: owner.full_name, owner_id: owner.id, submitted_at: row.created_at, reason: "No other HR officer covers their branch.",
+        proof_type: "overtime", proof_count: proofPathsOf(row).length });
     }
     for (const row of corr.data || []) {
       const owner = hrById.get(row.employee_id);
       if ((await coveringHr(supabase, { branchId: owner.branch_id, exceptId: owner.id })).length) continue;
       items.push({ item_type: "attendance_correction", id: row.id, title: `Attendance correction request · ${owner.full_name}`, detail: `${String(row.log_date).slice(0, 10)} (${row.fix_type.replace(/_/g, " ")})`,
-        owner_name: owner.full_name, owner_id: owner.id, submitted_at: row.requested_at, reason: "No other HR officer covers their branch." });
+        owner_name: owner.full_name, owner_id: owner.id, submitted_at: row.requested_at, reason: "No other HR officer covers their branch.",
+        proof_type: "correction", proof_count: proofPathsOf(row).length });
     }
   }
 

@@ -14,7 +14,7 @@ const TODAY = new Date(Date.UTC(2026, 9, 29));
 const RECORD = {
   first_name: "Juan", last_name: "Dela Cruz", email: "juan.delacruz@example.com", date_of_birth: "1990-01-01",
   sex: "Male", civil_status: "Single", employee_type: "Teaching", employment_type: "Full-time",
-  employment_status: "Regular", employee_status: "Active", position: "Employee", date_hired: "2020-06-01",
+  employment_status: "Regular", employee_status: "Active", position: "Faculty", date_hired: "2020-06-01",
   basic_salary: 25000, address: "123 Rizal St, Antipolo", cp_number: "09171234567",
   sss_number: "12-3456789-0", philhealth_number: "123456789012", pagibig_number: "1234-5678-9012",
   tin_number: "123-456-789", branch_id: "b1",

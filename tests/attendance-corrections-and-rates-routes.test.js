@@ -127,24 +127,32 @@ describe("Attendance corrections", () => {
     );
   });
 
+  // 2026-12-04: every correction request carries a proof; the older time-out-only form (no proof) is refused.
+  const PROOF = `data:application/pdf;base64,${Buffer.from("%PDF-1.7\n%t\n").toString("base64")}`;
+
   it("files a request for the employee's own record, as Manila time on that day", async () => {
     const { POST } = await import("@/app/api/attendance/corrections/route");
+    rpc.results.attendance_request_correction_v2 = () => ({ data: { id: "c-new", employee_name: "Emp" }, error: null });
     const response = await POST(requestAs(EMPLOYEE, "/api/attendance/corrections", "POST", {
-      log_id: "log-mine", corrected_time: "17:00", reason: "Reader was offline",
+      log_id: "log-mine", fix_type: "missing_out", time_out: "17:00", reason_code: "terminal_offline", reason: "Reader was offline", proofs: [PROOF],
     }));
     expect(response.status).toBe(200);
     expect(rpc.calls).toContainEqual({
-      fn: "attendance_request_correction",
-      args: { p_log_id: "log-mine", p_employee_id: "u-emp", p_corrected_time_out: "2026-09-18T09:00:00.000Z", p_reason: "Reader was offline" },
+      fn: "attendance_request_correction_v2",
+      args: expect.objectContaining({ p_log_id: "log-mine", p_employee_id: "u-emp", p_time_out: "2026-09-18T09:00:00.000Z", p_reason: "Reader was offline" }),
     });
   });
 
   it("will not file for someone else's record", async () => {
     const { POST } = await import("@/app/api/attendance/corrections/route");
     const response = await POST(requestAs(EMPLOYEE, "/api/attendance/corrections", "POST", {
-      log_id: "log-theirs", corrected_time: "17:00", reason: "Not my record",
+      log_id: "log-theirs", fix_type: "missing_out", time_out: "17:00", reason_code: "other", reason: "Not my record", proofs: [PROOF],
     }));
     expect(response.status).toBe(404);
+    expect(rpc.calls).toHaveLength(0);
+    // The older form without a proof is refused before anything is read or written.
+    const old = await POST(requestAs(EMPLOYEE, "/api/attendance/corrections", "POST", { log_id: "log-mine", corrected_time: "17:00", reason: "Reader was offline" }));
+    expect(old.status).toBe(400);
     expect(rpc.calls).toHaveLength(0);
   });
 

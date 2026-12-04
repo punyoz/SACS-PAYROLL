@@ -33,6 +33,7 @@ import { digitsOrNull } from "@/lib/input-limits";
 export const EMERGENCY_RELATIONSHIP_OPTIONS = ["Spouse", "Parent", "Child", "Sibling", "Guardian", "Others"];
 export const RELATIONSHIP_OTHERS = "Others";
 export const RELATIONSHIP_OTHER_MAX = 60;
+const RETIRED_RELATIONSHIPS = ["Relative", "Partner", "Friend"];
 const OTHER_PATTERN = /^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .,'()/-]*$/;
 
 /** A stored relationship as the form's two fields: "Others: Cousin" -> { relationship: "Others", other: "Cousin" }. */
@@ -41,9 +42,11 @@ export function splitRelationship(value) {
   const m = /^others?\s*:\s*(.*)$/i.exec(text);
   if (m) return { relationship: RELATIONSHIP_OTHERS, other: m[1].trim() };
   const fixed = EMERGENCY_RELATIONSHIP_OPTIONS.find((o) => o.toLowerCase() === text.toLowerCase());
-  // A retired word (Relative, Partner, Friend, Other) shows as Others with the word kept.
-  if (!fixed && text) return { relationship: RELATIONSHIP_OTHERS, other: /^others?$/i.test(text) ? "" : text };
-  return { relationship: fixed || "", other: "" };
+  if (fixed) return { relationship: fixed, other: "" };
+  if (/^others?$/i.test(text)) return { relationship: RELATIONSHIP_OTHERS, other: "" };
+  // A retired word shows as Others with the word kept; any other word is not a relationship.
+  const retired = RETIRED_RELATIONSHIPS.find((w) => w.toLowerCase() === text.toLowerCase());
+  return retired ? { relationship: RELATIONSHIP_OTHERS, other: retired } : { relationship: "", other: "" };
 }
 
 /** The four request / profiles fields, in form order. */
