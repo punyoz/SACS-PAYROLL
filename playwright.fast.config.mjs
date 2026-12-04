@@ -38,8 +38,10 @@ export default defineConfig({
   projects: [
     // 1. accounts first: every later scenario uses the people it creates.
     { name: "p1-accounts", testMatch: /s1-accounts\.spec\.mjs/ },
-    { name: "p1", testMatch: /s[234]-.*\.spec\.mjs/, dependencies: ["p1-accounts"] },
-    { name: "p2", testMatch: /s([5-9]|10)-.*\.spec\.mjs/, dependencies: ["p1-accounts"] },
+    // 2-3 in parallel; payroll (4) reads what they leave (taps, approved leave).
+    { name: "p1", testMatch: /s[23]-.*\.spec\.mjs/, dependencies: ["p1-accounts"] },
+    { name: "p1-payroll", testMatch: /s4-.*\.spec\.mjs/, dependencies: ["p1"] },
+    { name: "p2", testMatch: /s([5-9]|10)-.*\.spec\.mjs/, dependencies: ["p1-payroll"] },
   ],
   webServer: {
     command: "node e2e/attendance/prod-server.mjs",
