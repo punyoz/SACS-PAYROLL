@@ -27,6 +27,7 @@ import { PasswordGate } from "@/components/portal/password-gate";
 import { FallbackPage } from "./fallback-page";
 import { PortalSessionProvider, usePersistedPage, usePortalSession } from "@/components/portal/session";
 import { StaffProfilePage } from "@/components/portal/staff-profile";
+import { DocumentsPage, ManualPage } from "@/components/portal/manual-page";
 import { AnnouncementsManager } from "@/components/portal/announcements";
 import { manilaDateKey } from "@/lib/portal/format";
 import { BACKGROUND, fetchJson } from "@/lib/portal/api";
@@ -81,11 +82,15 @@ const NAV = [
         { id: "sa-backup", label: "Backup & Recovery", module: "backup_recovery" },
         // 2026-11-24: Settings > Automation (no dashboard card).
         { id: "sa-automation", label: "Automation", module: "system_configuration" },
+        // The school's manual and its versions (2026-12-04).
+        { id: "sa-documents", label: "Documents", module: "system_configuration" },
       ] },
       { id: "sa-audit", label: "Audit & Monitoring", icon: ScrollTextIcon, module: "audit_logs" },
     ],
   },
-  { section: "My Account", items: [{ id: "sa-profile", label: "My Account", icon: UserRoundIcon, module: "profile" }] },
+  { section: "My Account", items: [{ id: "sa-profile", label: "My Account", icon: UserRoundIcon, tabs: [
+    { id: "sa-profile", label: "Profile", module: "profile" },
+    { id: "sa-manual", label: "Administrative Manual", module: "profile" }] }] },
 ];
 
 const NAV_ITEMS = navPages(NAV);
@@ -95,7 +100,7 @@ const TITLES = {
   "sa-dashboard": "Dashboard", "sa-fallback": "Items Waiting on Fallback", "sa-announcements": "Announcements", "sa-accounts": "Admin & HR Accounts",
   "sa-roles": "Roles & Permissions", "sa-branches": "Branch Management", "sa-attendance": "Attendance Records", "sa-maintenance": "RFID",
   "sa-config": "System Configuration", "sa-backup": "Backup & Recovery", "sa-automation": "Automation",
-  "sa-audit": "Audit & Monitoring", "sa-profile": "Profile",
+  "sa-audit": "Audit & Monitoring", "sa-profile": "Profile", "sa-manual": "Administrative Manual", "sa-documents": "Documents",
 };
 
 const DESCRIPTIONS = {
@@ -112,6 +117,8 @@ const DESCRIPTIONS = {
   "sa-announcements": "Post to the whole school or one branch, edit your own, and delete any announcement (moderation).",
   "sa-backup": "Database status, manual exports and recovery procedures.",
   "sa-profile": null,
+  "sa-manual": null,
+  "sa-documents": "The school's Administrative and Employee Manual: upload a new version; every version is kept.",
 };
 
 
@@ -187,6 +194,8 @@ function SuperAdminScreens() {
       {current === "sa-backup" ? <BackupPage refreshKey={refreshKey} /> : null}
       {current === "sa-announcements" ? <AnnouncementsManager refreshKey={refreshKey} description="Post to the whole school or to one branch. You can edit your own, and delete any announcement (moderation)." /> : null}
       {current === "sa-profile" ? <StaffProfilePage roleLabel="Super Admin" accountOnly /> : null}
+      {current === "sa-manual" ? <ManualPage refreshKey={refreshKey} /> : null}
+      {current === "sa-documents" ? <DocumentsPage refreshKey={refreshKey} /> : null}
     </AppShell>
   );
 }

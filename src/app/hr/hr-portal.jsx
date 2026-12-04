@@ -12,6 +12,7 @@ import { MY_DESCRIPTIONS, MY_PAGE_IDS, MyAccountScreen, myAccountGroup, myAccoun
 import { navPages } from "@/lib/portal/nav-tabs";
 import { NOT_FOUND_PAGE, PortalSessionProvider, usePersistedPage, usePortalSession } from "@/components/portal/session";
 import { ProfilePage } from "@/app/employee/profile-page";
+import { ManualPage } from "@/components/portal/manual-page";
 import { AnnouncementsManager } from "@/components/portal/announcements";
 import { GovernmentRatesPanel } from "@/components/portal/government-rates";
 import { AdjustmentApprovalsPanel } from "@/components/portal/adjustment-approvals";
@@ -134,6 +135,7 @@ const TITLES = {
   "hr-classification-rules": "Status & Leave Rules",
   "hr-remark-presets": "Preset Remarks",
   "hr-profile": "My Profile",
+  "hr-manual": "Administrative Manual",
   ...Object.fromEntries(Object.entries(MY_PAGE_IDS.hr).filter(([kind]) => kind !== "profile").map(([kind, id]) => [id, myAccountGroup("hr").items.find((i) => i.id === id).label])),
 };
 const DESCRIPTIONS = {
@@ -161,6 +163,7 @@ const DESCRIPTIONS = {
   "hr-remark-presets": "The remarks offered when you approve, reject, resolve, override or revoke. Deactivated ones stay on old records.",
   "hr-classification-rules": "Leave credits and pay rules per category, employment status and type, and the reminders before a probation or contract ends. Each change applies from a date you choose.",
   "hr-profile": null,
+  "hr-manual": null,
   ...Object.fromEntries(Object.entries(MY_PAGE_IDS.hr).filter(([kind]) => kind !== "profile").map(([kind, id]) => [id, MY_DESCRIPTIONS[kind]])),
 };
 
@@ -284,6 +287,7 @@ function HrScreens() {
         {current === "hr-announcements" ? <AnnouncementsManager refreshKey={refreshKey} /> : null}
         {current === "hr-classification-rules" ? <ClassificationRulesPage refreshKey={refreshKey} /> : null}
         {current === "hr-profile" ? <ProfilePage roleLabel="HR" /> : null}
+        {current === "hr-manual" ? <ManualPage refreshKey={refreshKey} /> : null}
         {myKind && myKind !== "profile" ? <MyAccountScreen kind={myKind} refreshKey={refreshKey} /> : null}
       </AppShell>
     </AttendanceActionsProvider>

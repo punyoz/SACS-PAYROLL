@@ -4,6 +4,7 @@ import { dateLabel } from "@/lib/portal/payroll-preview";
 
 import { MyCorrectionRequests, useMyCorrections } from "@/components/portal/attendance-correction-form";
 import { ProofFilesInput } from "@/components/portal/proof-files-input";
+import { ManualLink } from "@/components/portal/manual-page";
 import { proofFilesError, proofHint, readProofFiles } from "@/lib/leave-requests/proof-hints";
 import { describeSplit, splitForBalance } from "@/lib/leave-requests/split";
 import * as React from "react";
@@ -306,6 +307,7 @@ function LeaveRequestForm({ onSubmitted, balance = null, filing = null, mode = "
             </FormItem>
           )}
         />
+        <p className="sm:col-span-2"><ManualLink /></p>
         {serverError ? <p role="alert" className="text-sm text-destructive sm:col-span-2">{serverError}</p> : null}
         <Button type="submit" className="sm:col-span-2" disabled={form.formState.isSubmitting}>
           {form.formState.isSubmitting
@@ -333,6 +335,7 @@ function LeaveBalance({ balance, loading }) {
       <CardHeader>
         <CardTitle>Leave credits</CardTitle>
         <CardDescription>This year&apos;s leave with pay: one total for vacation, sick and emergency leave</CardDescription>
+        <ManualLink />
       </CardHeader>
       <CardContent className="space-y-4">
         {loading ? <Skeleton className="h-24 w-full" /> : (

@@ -61,8 +61,10 @@ const bucketApi = (bucket) => ({
     paths.forEach((path) => storage.delete(`${bucket}/${path}`));
     return { data: paths, error: null };
   },
-  createSignedUrl: async (path) => (storage.has(`${bucket}/${path}`)
-    ? { data: { signedUrl: `https://storage.test/${bucket}/${path}?token=t` }, error: null }
+  // The client PUTs the file to this URL; a test stores it with storage.set("<bucket>/<path>", ...).
+  createSignedUploadUrl: async (path) => ({ data: { signedUrl: `https://storage.test/upload/${bucket}/${path}?token=t`, token: "t", path }, error: null }),
+  createSignedUrl: async (path, _seconds, options = {}) => (storage.has(`${bucket}/${path}`)
+    ? { data: { signedUrl: `https://storage.test/${bucket}/${path}?token=t${options.download ? `&download=${options.download}` : ""}` }, error: null }
     : { data: null, error: { message: "Object not found" } }),
 });
 
