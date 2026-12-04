@@ -15,7 +15,7 @@ import { main, settle } from "../support/portal.mjs";
 import { api, choose, manilaDay, pickDate, newRequest, requestTab, shownDay } from "../support/flow.mjs";
 import { db, rows, psql, profileByEmail } from "../support/db.mjs";
 import { ACCOUNTS } from "../accounts.mjs";
-import { PROOF_FILE } from "../support/proof.mjs";
+import { PROOFS, PROOF_FILE } from "../support/proof.mjs";
 
 const OUT = join(process.cwd(), "screenshots", "2026-11-22-part-b");
 mkdirSync(OUT, { recursive: true });
@@ -67,16 +67,16 @@ test("employee files, cancels; duplicates and over-limit refused; HR approves an
   await card.screenshot({ path: join(OUT, "employee-filed.png") });
 
   // Same day again, and more than 3 h: refused in plain words.
-  const again = await api(page, "POST", BASE, { request_date: date, planned_start: "18:00", planned_end: "19:00", reason: "E2E part B: again" });
+  const again = await api(page, "POST", BASE, { proofs: PROOFS, request_date: date, planned_start: "18:00", planned_end: "19:00", reason: "E2E part B: again" });
   expect(again.status).toBe(400);
   expect(again.data.error).toMatch(/already have an overtime request for/);
-  const long = await api(page, "POST", BASE, { request_date: other, planned_start: "17:00", planned_end: "21:00", reason: "E2E part B: long" });
+  const long = await api(page, "POST", BASE, { proofs: PROOFS, request_date: other, planned_start: "17:00", planned_end: "21:00", reason: "E2E part B: long" });
   expect(long.data.error).toBe("Overtime is at most 3 h a day. This request is 4 h.");
-  const old = await api(page, "POST", BASE, { request_date: manilaDay(-5), planned_start: "17:00", planned_end: "18:00", reason: "E2E part B: old" });
+  const old = await api(page, "POST", BASE, { proofs: PROOFS, request_date: manilaDay(-5), planned_start: "17:00", planned_end: "18:00", reason: "E2E part B: old" });
   expect(old.data.error).toMatch(/late filing/);
 
   // Cancel a pending one.
-  const second = await api(page, "POST", BASE, { request_date: other, planned_start: "17:00", planned_end: "18:00", reason: "E2E part B: to cancel" });
+  const second = await api(page, "POST", BASE, { proofs: PROOFS, request_date: other, planned_start: "17:00", planned_end: "18:00", reason: "E2E part B: to cancel" });
   expect(second.status, JSON.stringify(second.data)).toBe(201);
   await page.reload();
   await settle(page);
@@ -144,7 +144,7 @@ test("pay: approved pays min(approved, worked); no request is flagged and pays n
   madeLogs.push(beaLog.id, anaLog.id);
 
   await as(page, "employee2", "emp-leave");
-  const filed = await api(page, "POST", BASE, { request_date: day, planned_start: "17:00", planned_end: "19:00", reason: "E2E part B: pay check" });
+  const filed = await api(page, "POST", BASE, { proofs: PROOFS, request_date: day, planned_start: "17:00", planned_end: "19:00", reason: "E2E part B: pay check" });
   expect(filed.status, JSON.stringify(filed.data)).toBe(201);
   expect(filed.data.request.late_filing).toBe(true);
 

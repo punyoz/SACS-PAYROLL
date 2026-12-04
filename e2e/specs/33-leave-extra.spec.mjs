@@ -53,7 +53,7 @@ test.afterAll(async () => {
 test("leave extras: no proof / without pay, overlap refused, HR rejects + notice, payroll effect", async ({ page, monitor }) => {
   monitor.allow(/^409 POST \/api\/employee\/leave-requests/, /status of 409/);
   const ana = await profileByEmail(ACCOUNTS.employee.email);
-  const mine = async (reason) => rows(db().from("leave_requests").select("id,status,pay_status,proof_url,start_date,end_date").eq("employee_id", ana.id).eq("reason", reason));
+  const mine = async (reason) => rows(db().from("leave_requests").select("id,status,pay_status,proof_url,proof_paths,start_date,end_date").eq("employee_id", ana.id).eq("reason", reason));
   const made = [];
 
   await step(page, `Employee Ana > Leave > Vacation Leave WITHOUT pay ${D1} to ${D2}, no proof file`, async () => {
