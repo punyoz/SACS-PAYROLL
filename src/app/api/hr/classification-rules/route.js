@@ -17,7 +17,7 @@ import { appendAuditLog } from "@/lib/audit/store";
 import { requirePermission } from "@/lib/rbac/guard";
 import { getServiceClient as getAdminClient } from "@/lib/supabase/admin";
 import {
-  CATEGORY_OPTIONS, CREDIT_LEAVE_TYPES, POOL_LEAVE_TYPE, EMPLOYMENT_STATUS_OPTIONS, EMPLOYMENT_TYPE_OPTIONS, HR_SETTINGS,
+  CATEGORY_OPTIONS, POOL_LEAVE_TYPE, EMPLOYMENT_STATUS_OPTIONS, EMPLOYMENT_TYPE_OPTIONS, HR_SETTINGS,
   leaveRuleFor, legalMinimumWarnings, payRuleFor,
 } from "@/lib/employees/classification";
 import { loadLeaveRules, loadPayRules, loadStatutoryLeaves } from "@/lib/employees/classification-server";

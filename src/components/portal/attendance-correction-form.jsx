@@ -8,12 +8,13 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { usePortalSession } from "@/components/portal/session";
-import { DatePicker } from "@/components/portal/date-picker";
 import { DataTable } from "@/components/portal/data-table";
 import { RequestStatusBadge } from "@/components/portal/status-badge";
 import { fetchJson, jsonBody } from "@/lib/portal/api";
 import { FIX_TYPES, REASON_CODES, fixTypesFor, timesNeeded } from "@/lib/attendance/correction-requests";
 import { dayLabel } from "@/lib/date-label";
+import { ProofFilesInput } from "@/components/portal/proof-files-input";
+import { proofFilesError, proofHint, readProofFiles } from "@/lib/leave-requests/proof-hints";
 
 /*
  * Attendance correction request (2026-11-23): the employee asks HR to fix a
@@ -23,16 +24,6 @@ import { dayLabel } from "@/lib/date-label";
  */
 
 const hhmm = (iso) => (iso ? new Date(iso).toLocaleTimeString("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit" }) : "");
-const MAX_BYTES = 2 * 1024 * 1024;
-
-function readAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error("The file could not be read."));
-    reader.readAsDataURL(file);
-  });
-}
 
 export function AttendanceCorrectionForm({ day, initialFix = null, onDone, onCancel }) {
   const { notify } = usePortalSession();
@@ -42,7 +33,7 @@ export function AttendanceCorrectionForm({ day, initialFix = null, onDone, onCan
   const [timeOut, setTimeOut] = React.useState(hhmm(day?.time_out));
   const [reasonCode, setReasonCode] = React.useState("");
   const [reason, setReason] = React.useState("");
-  const [file, setFile] = React.useState(null);
+  const [files, setFiles] = React.useState([]);
   const [usage, setUsage] = React.useState(null);
   const [error, setError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -62,14 +53,16 @@ export function AttendanceCorrectionForm({ day, initialFix = null, onDone, onCan
     if (need.in && need.out && timeOut <= timeIn) { setError("The time out must be after the time in."); return; }
     if (!reasonCode) { setError("Choose the reason."); return; }
     if (reasonCode === "other" && reason.trim().length < 5) { setError("Describe the reason (at least 5 characters)."); return; }
-    if (file && file.size > MAX_BYTES) { setError("The attachment must be under 2 MB."); return; }
+    // Proof required (2026-12-04): one or more files.
+    const proofError = proofFilesError(files);
+    if (proofError) { setError(proofError); return; }
     setBusy(true);
     setError("");
     try {
-      const attachment = file ? await readAsDataUrl(file) : undefined;
+      const proofs = await readProofFiles(files);
       await fetchJson("/api/attendance/corrections", jsonBody("POST", {
         log_id: day.id, fix_type: fix, time_in: need.in ? timeIn : undefined, time_out: need.out ? timeOut : undefined,
-        reason_code: reasonCode, reason: reason.trim() || undefined, attachment,
+        reason_code: reasonCode, reason: reason.trim() || undefined, proofs,
       }));
       notify("Attendance correction request sent", "HR reviews it. The day shows Pending Correction until it is decided.", "success");
       onDone?.();
@@ -110,9 +103,8 @@ export function AttendanceCorrectionForm({ day, initialFix = null, onDone, onCan
         <Textarea id="corr-note" rows={2} maxLength={450} value={reason} onChange={(e) => setReason(e.target.value)} />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="corr-file">Attachment (optional)</Label>
-        <Input id="corr-file" type="file" accept="application/pdf,image/png,image/jpeg" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-        <p className="text-xs text-muted-foreground">e.g. a photo of the logbook. PDF, PNG or JPEG, under 2 MB.</p>
+        <Label htmlFor="corr-file">Proof document <span className="font-normal text-muted-foreground">(required)</span></Label>
+        <ProofFilesInput id="corr-file" value={files} onChange={setFiles} hint={proofHint("correction")} />
       </div>
       {error ? <p role="alert" className="text-sm text-destructive" data-testid="correction-error">{error}</p> : null}
       <div className="flex justify-end gap-2">
@@ -120,34 +112,6 @@ export function AttendanceCorrectionForm({ day, initialFix = null, onDone, onCan
         <Button type="submit" disabled={busy}>{busy ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : <SendIcon aria-hidden="true" />}Send request</Button>
       </div>
     </form>
-  );
-}
-
-/** New request > Attendance correction: pick the day, then the form filled in with its taps. */
-export function AttendanceCorrectionByDate({ onDone, onCancel }) {
-  const [date, setDate] = React.useState("");
-  const [day, setDay] = React.useState(null);
-  const [error, setError] = React.useState("");
-  React.useEffect(() => {
-    if (!date) return undefined;
-    let alive = true;
-    fetchJson(`/api/attendance/logs?from=${date}&to=${date}`).then((d) => {
-      if (!alive) return;
-      const row = (d.logs || []).find((l) => String(l.log_date).slice(0, 10) === date) || null;
-      setDay(row);
-      setError(row ? (row.can_request_correction ? "" : "This day cannot be corrected (a holiday, a leave, or a request is already open).") : "There is no attendance record for that day.");
-    }).catch((e) => { if (alive) setError(e.message); });
-    return () => { alive = false; };
-  }, [date]);
-  return (
-    <div className="space-y-3" data-testid="correction-by-date">
-      <div className="space-y-1.5">
-        <Label htmlFor="corr-date">Date</Label>
-        <DatePicker id="corr-date" value={date} onChange={(v) => { setDay(null); setError(""); setDate(v); }} />
-      </div>
-      {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-      {day && day.can_request_correction ? <AttendanceCorrectionForm key={day.id} day={day} onDone={onDone} onCancel={onCancel} /> : null}
-    </div>
   );
 }
 
