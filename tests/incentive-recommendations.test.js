@@ -1,7 +1,7 @@
 // Part E step 6 (2026-11-23): rule-based incentives wait for HR.
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { gateRuleIncentives, ruleIncentiveBlockers } from "@/lib/payroll/incentive-recommendations";
+import { gateRuleIncentives, ruleIncentiveBlockers, ruleIncentiveRecompute } from "@/lib/payroll/incentive-recommendations";
 
 const recs = (list) => new Map(list.map(([emp, kind, status]) => [`${emp}|${kind}`, { status }]));
 const computed = { perfect_attendance: { amount: 500, reasons: ["r"] }, early_bird: { amount: 300, reasons: [] } };
@@ -34,6 +34,12 @@ describe("run submit", () => {
   });
   it("approved after the payslip was computed: recompute first", () => {
     expect(ruleIncentiveBlockers([entry(false, "pending")], recs([["e1", "perfect_attendance", "approved"]])).recompute).toHaveLength(1);
+  });
+  it("the row says Needs recompute for what the submit refuses (2026-12-04: no Recompute button before)", () => {
+    expect(ruleIncentiveRecompute(entry(false, "pending"), recs([["e1", "perfect_attendance", "approved"]]))).toMatch(/incentive changed/);
+    expect(ruleIncentiveRecompute(entry(true, "approved"), recs([["e1", "perfect_attendance", "approved"]]))).toBeNull();
+    expect(ruleIncentiveRecompute(entry(false, "pending"), recs([["e1", "perfect_attendance", "pending"]]))).toBeNull();
+    for (const file of ["src/lib/payroll/run-service.js", "src/app/api/accountant/payroll/route.js"]) expect(readFileSync(file, "utf8")).toMatch(/ruleIncentiveRecompute\(/);
   });
   it("paid, or rejected: nothing blocks", () => {
     expect(ruleIncentiveBlockers([entry(true, "approved")], recs([["e1", "perfect_attendance", "approved"]]))).toEqual({ waiting: [], recompute: [] });

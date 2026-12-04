@@ -244,6 +244,9 @@ function batchRowState(data, employee, base) {
   // ₱0 salary is never processed (2026-11-22); the server refuses it too.
   const noSalary = !final && !(Number(employee.basic_salary) > 0);
   if (noSalary) reasons.push({ kind: "salary", text: "No basic salary (₱0): HR sets the salary first (Employees → Salary)." });
+  // Your own payslip, with another Accountant in the branch: they process it (the server refuses it here).
+  const selfBlocked = !final && (data?.self_processing_blocked || []).includes(String(employee.id));
+  if (selfBlocked) reasons.push({ kind: "self", text: "Your own payslip: another Accountant of your branch processes it." });
   if (!final && runLocked) reasons.push({ kind: "run", text: "Run waiting for HR approval: locked" });
   const recompute = data?.needs_recompute?.[employee.id] || null;
   if (recompute && !runLocked) reasons.push({ kind: "recompute", text: `Needs recompute: ${recompute}. It cannot be submitted to HR until recomputed.` });
@@ -254,7 +257,7 @@ function batchRowState(data, employee, base) {
   else if (slip?.status === "draft" || slip?.status === "form_draft") status = "draft";
   else if (base.blocking.length) status = "blocked";
   else if (firstHalfBlock) status = "first_half";
-  else if (employee.payroll_hold || runLocked || noSalary) status = "blocked";
+  else if (employee.payroll_hold || runLocked || noSalary || selfBlocked) status = "blocked";
   else status = "ready";
   const sub = final
     ? `${slip.payslip_no || ""} · ${runLocked ? (ownStatus === "pending" ? "Pending HR approval" : "Paid") : "Ready for HR"}`
@@ -511,6 +514,7 @@ function BatchCard({ onNavigate, onEdit }) {
     [blockedBy("hold"), "on pay hold"],
     [blockedBy("salary"), "with no salary (₱0)"],
     [blockedBy("run"), "in a run with HR"],
+    [blockedBy("self"), "your own (another Accountant processes it)"],
   ].filter(([n]) => n).map(([n, why]) => `${n} ${why}`).join(", ");
   // The expanded banner: the names under each reason, each a link to its row.
   const blockedGroups = [
@@ -519,6 +523,7 @@ function BatchCard({ onNavigate, onEdit }) {
     ["hold", "Pay on hold (AWOL case or separated: HR)"],
     ["salary", "No basic salary (₱0): HR sets it first"],
     ["run", "In a run with HR (locked)"],
+    ["self", "Your own payslip (another Accountant of your branch processes it)"],
   ].map(([kind, title]) => ({ kind, title, rows: blockedRows(kind) })).filter((g) => g.rows.length);
   const showRow = (row) => {
     setFilter(row.listed ? "all" : "off_list"); setBranchFilter("all"); setTypeFilter("all"); setEmploymentFilter("all"); setQuery(row.employee.full_name);

@@ -114,7 +114,7 @@ import { isOnPayroll } from "@/lib/payroll/on-payroll";
 import { eligibilityRefusal } from "@/lib/employees/classification-server";
 import { loadClassificationContext } from "@/lib/employees/classification-server";
 import { classificationOn } from "@/lib/employees/classification";
-import { cutoffClosed, gateRuleIncentives, loadIncentiveGate, syncIncentiveRecommendations } from "@/lib/payroll/incentive-recommendations";
+import { cutoffClosed, gateRuleIncentives, loadIncentiveGate, recommendationsFor, ruleIncentiveRecompute, syncIncentiveRecommendations } from "@/lib/payroll/incentive-recommendations";
 import { splitNegativeIncentives } from "@/lib/payroll/negative-items";
 import { extraDayLines } from "@/lib/attendance/special-days";
 import { NEW_ITEM_KINDS, withPayTypeNames } from "@/lib/payroll/pay-types";
@@ -482,6 +482,8 @@ function normalizePayrollEntry(row) {
       // computation behind a 1st / 2nd half payslip, and the basic pay it
       // earned for the 13th month.
       monthly: payrollObj?.monthly && typeof payrollObj.monthly === "object" ? payrollObj.monthly : null,
+      // Kept for Needs recompute (2026-12-04: dropped here, the list missed what the run card flagged).
+      rule_incentives: payrollObj?.rule_incentives && typeof payrollObj.rule_incentives === "object" ? payrollObj.rule_incentives : null,
       basic_earned: payrollObj?.basic_earned ?? null,
       // The school's payroll sheet (src/lib/payroll/school-sheet.js): the
       // sheet's columns for this payslip, and the cash advance installments
@@ -4524,9 +4526,12 @@ export async function GET(request) {
       const firsts = await readPayrollEntries(supabase, { employeeIds: employees.map((e) => e.id), labels: [firstLabel] });
       const firstOf = new Map(firsts.entries.map((e) => [e.employee_id, e]));
       const taxRows = await loadFlagTaxRows(supabase);
-      sortedEntries.filter((e) => e.pay_period === activePeriod.label).forEach((entry) => {
+      const current = sortedEntries.filter((e) => e.pay_period === activePeriod.label);
+      const recs = await recommendationsFor(supabase, current.filter((e) => e.status !== "draft"));
+      current.forEach((entry) => {
         const change = firstHalfChange(entry, firstOf.get(entry.employee_id) || null, { taxRows });
-        if (change) recompute[entry.employee_id] = change.reason;
+        const reason = change?.reason || (entry.status !== "draft" ? ruleIncentiveRecompute(entry, recs) : null);
+        if (reason) recompute[entry.employee_id] = reason;
       });
     }
 
@@ -4568,6 +4573,8 @@ export async function GET(request) {
       active_list: activeList,
       // employee id -> why the period's 2nd half needs recompute.
       needs_recompute: recompute,
+      // The Accountant's own row when another Accountant of the branch processes it (POST refuses it).
+      self_processing_blocked: guard.scope !== SCOPE_ALL && guard.userId && (await activeAccountantIds(supabase, guard.branchId)).length > 1 ? [String(guard.userId)] : [],
       payroll_runs_locked: Object.values(payrollRuns).some((r) => isLockedRun(r)),
       // From Oct 1, 2026: legal contribution tables and BIR withholding tax
       // (src/lib/payroll/statutory.js); the table lets the form preview the
@@ -5232,7 +5239,10 @@ async function recomputeNeeded(supabase, employeeId, periodLabel) {
   const { entries } = await readPayrollEntries(supabase, { employeeIds: [employeeId], labels: [periodLabel, firstLabel] });
   const second = entries.find((e) => e.pay_period === periodLabel) || null;
   if (!second) return null;
-  return firstHalfChange(second, entries.find((e) => e.pay_period === firstLabel) || null);
+  const change = firstHalfChange(second, entries.find((e) => e.pay_period === firstLabel) || null);
+  if (change || second.status === "draft") return change;
+  const reason = ruleIncentiveRecompute(second, await recommendationsFor(supabase, [second]));
+  return reason ? { reason } : null;
 }
 
 async function handleGenerate(supabase, body, guard, { override = false } = {}) {

@@ -3,7 +3,7 @@
 import { dateLabel } from "@/lib/portal/payroll-preview";
 import { rangeLabel } from "@/lib/date-label";
 
-import { ItemThread } from "@/components/portal/item-thread";
+import { ItemThread, useThreadCounts } from "@/components/portal/item-thread";
 
 import { SystemRecommendation } from "@/components/portal/system-recommendation";
 import { BEREAVEMENT_RELATIONSHIPS } from "@/lib/employees/classification";
@@ -160,13 +160,15 @@ export function LeavesPage({ refreshKey }) {
   }
 
   const today = localDateKey();
+  // The message count on each row's button, as the Admin's screens show it (2026-12-04).
+  const historyCounts = useThreadCounts("leave_request", (state.history || []).map((r) => r.id), refreshKey);
   const historyColumns = [
     { key: "employee_name", header: "Employee", sortable: true, className: "font-medium", cell: (r) => r.employee_name || r.employee_id || "—", searchValue: (r) => r.employee_name },
     { key: "leave_type", header: "Leave type", sortable: true, searchValue: (r) => r.leave_type },
     { key: "duration", header: "Duration", className: "whitespace-nowrap tabular-nums", cell: (r) => { const x = range(r); return `${x.days}d · ${x.range}`; } },
     { key: "reason", header: "Reason", className: "max-w-48 truncate text-muted-foreground", cell: (r) => r.reason || "—", searchValue: (r) => r.reason },
     // 2026-11-24: the branch Admin follows the request; HR and the Admin can message each other on it.
-    { key: "branch_admin", header: <span className="sr-only">Messages with the branch Admin</span>, align: "right", cell: (r) => <ItemThread itemType="leave_request" itemId={r.id} title={`Messages · ${r.employee_name || "leave request"}`} /> },
+    { key: "branch_admin", header: <span className="sr-only">Messages with the branch Admin</span>, align: "right", cell: (r) => <ItemThread itemType="leave_request" itemId={r.id} count={historyCounts[r.id] || 0} title={`Messages · ${r.employee_name || "leave request"}`} /> },
     { key: "proof", header: "Proof", cell: (r) => (r.has_stored_proof ? <ProofLinks type="leave" id={r.id} count={r.proof_count} />
       : range(r).proof ? <Button variant="outline" size="sm" onClick={() => openProof(r)}><PaperclipIcon aria-hidden="true" />View</Button> : "—") },
     {
