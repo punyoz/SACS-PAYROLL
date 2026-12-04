@@ -178,17 +178,24 @@ describe("Rates routes", () => {
   });
 
   it("needs a reason for a daily change, and logs old → new for daily and hourly", async () => {
-    table("payroll_rate_configs").push(...LIVE.filter((r) => r.rate_type === "daily" && r.scope === "global"));
-    const { POST } = await import("@/app/api/admin/payroll-rates/route");
-    const missing = await POST(requestAs(SUPER, "/api/admin/payroll-rates", "POST", { rate_type: "daily", scope: "global", value: 700, effective_date: "2026-12-01" }));
-    expect(missing.status).toBe(400);
-    expect((await missing.json()).code).toBe("reason_required");
+    // A fixed "today" (Nov 20, 2026): the Dec 1 change is in the future, as the rule requires, whatever day the suite runs.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-20T09:00:00+08:00"));
+    try {
+      table("payroll_rate_configs").push(...LIVE.filter((r) => r.rate_type === "daily" && r.scope === "global"));
+      const { POST } = await import("@/app/api/admin/payroll-rates/route");
+      const missing = await POST(requestAs(SUPER, "/api/admin/payroll-rates", "POST", { rate_type: "daily", scope: "global", value: 700, effective_date: "2026-12-01" }));
+      expect(missing.status).toBe(400);
+      expect((await missing.json()).code).toBe("reason_required");
 
-    const saved = await POST(requestAs(SUPER, "/api/admin/payroll-rates", "POST", { rate_type: "daily", scope: "global", value: 700, effective_date: "2026-12-01", note: "Board resolution" }));
-    expect(saved.status).toBe(200);
-    expect((await saved.json()).hourly_rate).toBe(87.5);
-    const entry = table("audit_logs").find((l) => l.action === "rate_version");
-    expect(entry.metadata).toMatchObject({ previous_value: 900, value: 700, reason: "Board resolution", hourly: { previous_hourly: 112.5, new_hourly: 87.5 } });
+      const saved = await POST(requestAs(SUPER, "/api/admin/payroll-rates", "POST", { rate_type: "daily", scope: "global", value: 700, effective_date: "2026-12-01", note: "Board resolution" }));
+      expect(saved.status).toBe(200);
+      expect((await saved.json()).hourly_rate).toBe(87.5);
+      const entry = table("audit_logs").find((l) => l.action === "rate_version");
+      expect(entry.metadata).toMatchObject({ previous_value: 900, value: 700, reason: "Board resolution", hourly: { previous_hourly: 112.5, new_hourly: 87.5 } });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows the hourly row as automatic, with history from the daily rate and the typed rows superseded", async () => {

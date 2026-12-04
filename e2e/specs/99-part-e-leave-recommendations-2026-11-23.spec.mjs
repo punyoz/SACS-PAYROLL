@@ -12,19 +12,12 @@ import { db, profileByEmail, rows } from "../support/db.mjs";
 import { ACCOUNTS } from "../accounts.mjs";
 import { PROOFS } from "../support/proof.mjs";
 
-const weekdayFrom = (n) => {
-  for (let d = n; d < n + 10; d += 1) {
-    const key = manilaDay(d);
-    if (![0, 6].includes(new Date(`${key}T00:00:00Z`).getUTCDay())) return key;
-  }
-  return manilaDay(n);
-};
-
 test("leave recommendation: filled by the system, straight to HR (Admin view only), decided by HR; substitutes proposed for a teacher", async ({ page, monitor }) => {
   monitor.allow(/^409 POST \/api\/admin\/branch-oversight/, /status of 409/);
   const ana = await profileByEmail(ACCOUNTS.employee.email);
   await db().from("profiles").update({ employee_type: "Teaching" }).eq("id", ana.id);
-  const day = weekdayFrom(20);
+  // A fixed school Wednesday with no holiday or break (was today + 20, which hit Dec 24 on 2026-12-04).
+  const day = "2027-03-10";
   const reason = `E2E leave rec ${Date.now()}`;
   let leaveId;
 
