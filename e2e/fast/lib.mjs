@@ -141,3 +141,21 @@ export function shownDay(key) {
   const [y, m, d] = String(key).slice(0, 10).split("-").map(Number);
   return `${M[m - 1]} ${d}, ${y}`;
 }
+
+/** HR > Incentives & cash advances: decide every item shown (or only `who`'s), one by one, with the first preset. */
+export async function hrDecidesAdjustments(page, { decision = "Approve", who = null } = {}) {
+  await go(page, "/hr", "hr-adjustment-approvals");
+  const esc = (t) => t.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&");
+  const name = new RegExp("^" + decision + " .* for " + (who ? esc(who) : ".+") + "$");
+  for (let i = 0; i < 30; i += 1) {
+    const button = main(page).getByRole("button", { name }).first();
+    if (!(await button.count())) break;
+    await button.click();
+    const d = page.getByRole("dialog");
+    await d.locator("#adj-remark-preset").click();
+    await page.getByRole("option").filter({ hasNotText: /^Other/ }).first().click();
+    await d.getByRole("button", { name: decision, exact: true }).click();
+    await expect(d).toBeHidden();
+    await settle(page);
+  }
+}
