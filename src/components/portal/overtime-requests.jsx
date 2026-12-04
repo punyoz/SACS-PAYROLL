@@ -18,6 +18,7 @@ import { DatePicker } from "@/components/portal/date-picker";
 import { RequestStatusBadge, StatusBadge } from "@/components/portal/status-badge";
 import { usePortalSession } from "@/components/portal/session";
 import { apiFetch, jsonBody } from "@/lib/portal/api";
+import { ProofLinks } from "@/components/portal/proof-viewer";
 
 /*
  * Overtime requests (Part B, 2026-11-22): filed ahead like leave; HR approves
@@ -192,6 +193,7 @@ export function HrOvertimeRequests() {
         <li>{r.facts.pay_text}</li>
         <li>Approved this cutoff: {r.facts.approved_in_cutoff_text}</li>
         {r.facts.pay_rule ? <li>{r.facts.pay_rule}</li> : null}
+        <li>{r.proof_count ? <ProofLinks type="overtime" id={r.id} count={r.proof_count} /> : <span className="text-warning">No proof (filed before proof was required)</span>}</li>
       </ul>
     ) },
     { key: "status", header: "Status", cell: (r) => (

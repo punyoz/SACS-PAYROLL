@@ -10,7 +10,7 @@ import { sanitizeError } from "@/lib/api-error";
 import { appendAuditLog } from "@/lib/audit/store";
 import { notify } from "@/lib/branch-requests-server";
 import { remarkClient, resolveRemark } from "@/lib/remarks/presets";
-import { LEAVE_PROOF_BUCKET, decodeProofDataUrl, proofPathFor, validateProofUrl } from "@/lib/leave-requests/proof";
+import { LEAVE_PROOF_BUCKET, checkProofs, proofPathsOf, proofsFromBody, uploadProofs } from "@/lib/leave-requests/proof";
 import { correctionPayEffect } from "@/lib/attendance/correction-pay";
 import { FIX_TYPES, REASON_CODES } from "@/lib/attendance/correction-requests";
 
@@ -24,7 +24,7 @@ const dbError = (error, fallback) => {
   return NextResponse.json({ error: sanitizeError(error, fallback) }, { status: 500 });
 };
 
-/** POST { log_id, fix_type, time_in?, time_out?, reason_code, reason?, attachment? } — the caller's own day. */
+/** POST { log_id, fix_type, time_in?, time_out?, reason_code, reason?, proofs: [dataUrl, ...] (or attachment) } — the caller's own day. */
 export async function fileCorrectionRequest(supabase, guard, body) {
   const logId = String(body.log_id || "");
   const fixType = String(body.fix_type || "");
@@ -40,17 +40,12 @@ export async function fileCorrectionRequest(supabase, guard, body) {
   if (logError) throw new Error(logError.message);
   if (!log || log.employee_id !== guard.userId) return NextResponse.json({ error: "Attendance record not found." }, { status: 404 });
 
-  // Optional attachment (a photo of the logbook, …): the leave-proof rules and private bucket.
-  let attachmentPath = null;
-  if (body.attachment) {
-    const check = validateProofUrl(body.attachment);
-    if (!check.ok) return NextResponse.json({ error: check.error.replace(/Proof|proof document/g, "attachment") }, { status: 400 });
-    const file = decodeProofDataUrl(check.value);
-    if (!file.ok) return NextResponse.json({ error: file.error.replace(/Proof|proof document/g, "attachment") }, { status: 400 });
-    attachmentPath = proofPathFor(guard.userId, file.ext, crypto.randomUUID());
-    const up = await supabase.storage.from(LEAVE_PROOF_BUCKET).upload(attachmentPath, file.bytes, { contentType: file.mime, upsert: false });
-    if (up.error) return NextResponse.json({ error: "The attachment could not be saved." }, { status: 500 });
-  }
+  // Proof required (2026-12-04): a photo of the logbook, a note, …: the leave-proof rules and private bucket.
+  const proofs = checkProofs(proofsFromBody(body, "attachment"));
+  if (!proofs.ok) return NextResponse.json({ error: proofs.error, code: "proof_required" }, { status: 400 });
+  const uploaded = await uploadProofs(supabase, guard.userId, proofs.files);
+  if (uploaded.error) return NextResponse.json({ error: uploaded.error }, { status: 500 });
+  const attachmentPath = uploaded.paths[0];
 
   const dateKey = String(log.log_date).slice(0, 10);
   const { data, error } = await supabase.rpc("attendance_request_correction_v2", {
@@ -59,9 +54,12 @@ export async function fileCorrectionRequest(supabase, guard, body) {
     p_reason_code: reasonCode, p_reason: reason || null, p_attachment: attachmentPath,
   });
   if (error) {
-    if (attachmentPath) await supabase.storage.from(LEAVE_PROOF_BUCKET).remove([attachmentPath]).catch(() => null);
+    await supabase.storage.from(LEAVE_PROOF_BUCKET).remove(uploaded.paths).catch(() => null);
     return dbError(error, "The request was not filed.");
   }
+  // Every proof file (20261204010000); attachment_path keeps the first, as before.
+  const saved = await supabase.from("attendance_corrections").update({ proof_paths: uploaded.paths }).eq("id", data.id);
+  if (saved.error) throw new Error(saved.error.message);
 
   // Part E: the system's check for the branch Admin (Note / Object); HR decides.
   const { data: used } = await supabase.rpc("attendance_corrections_used", { p_employee: guard.userId, p_day: dateKey });
@@ -75,7 +73,7 @@ export async function fileCorrectionRequest(supabase, guard, body) {
   });
   await appendAuditLog({ actor: guard, module: "attendance", action: "correction_request", entity_type: "attendance_log", entity_id: logId,
     description: `Attendance correction request for ${dateKey}: ${FIX_TYPES[fixType]}.`, status: "success", source: "api",
-    metadata: { correction_id: data.id, fix_type: fixType, reason_code: reasonCode, attachment: Boolean(attachmentPath) } });
+    metadata: { correction_id: data.id, fix_type: fixType, reason_code: reasonCode, proof_files: uploaded.paths.length } });
   return NextResponse.json({ success: true, correction: data });
 }
 
@@ -90,8 +88,11 @@ export async function correctionUsage(supabase, guard, dateKey) {
   return NextResponse.json({ used: Number(used) || 0, max: val("correction_max_per_cutoff", 5), window_days: val("correction_window_days", 3) });
 }
 
-/** The evidence HR sees before deciding (also the Admin, for their branch). */
-export async function correctionEvidence(supabase, row) {
+/**
+ * The evidence HR sees before deciding (also the Admin, for their branch). The proof
+ * files are private (2026-12-04): links only for HR and the Super Admin (`seesProof`).
+ */
+export async function correctionEvidence(supabase, row, { seesProof = false } = {}) {
   const dateKey = String(row.log_date).slice(0, 10);
   const [{ data: preview }, { data: sched }, { data: dayRows }, { data: past }, { data: check }] = await Promise.all([
     supabase.rpc("attendance_preview_correction", { p_correction_id: row.id }),
@@ -105,11 +106,15 @@ export async function correctionEvidence(supabase, row) {
   const tapped = people.filter((p) => p.time_in || p.time_out).length;
   const pay = preview ? await correctionPayEffect(supabase, row, preview) : { processed: false };
   const s = Array.isArray(sched) ? sched[0] : sched;
-  // The attachment, if any: a link valid for 5 minutes (private bucket).
-  const signed = row.attachment_path ? await supabase.storage.from(LEAVE_PROOF_BUCKET).createSignedUrl(row.attachment_path, 300) : null;
+  // The proof files: links valid for 5 minutes (private bucket), HR and the Super Admin only.
+  const paths = proofPathsOf(row);
+  const signed = seesProof ? await Promise.all(paths.map((p) => supabase.storage.from(LEAVE_PROOF_BUCKET).createSignedUrl(p, 300))) : [];
+  const urls = signed.map((r) => r?.data?.signedUrl).filter(Boolean);
   return {
     preview, pay,
-    attachment_url: signed?.data?.signedUrl || null,
+    attachment_url: urls[0] || null,
+    attachment_urls: urls,
+    proof_count: paths.length,
     schedule: s ? { name: s.schedule_name || null, work_start: s.work_start, work_end: s.work_end } : null,
     // "Terminal status that day": how many at the branch tapped (none = possibly offline, as the AWOL guard reads it).
     terminal: { scheduled: people.length, tapped, offline_suspected: people.length >= 2 && tapped * 2 <= people.length },

@@ -11,6 +11,7 @@ import {
   syncLeaveAttendance,
 } from "@/lib/leave-requests/store";
 import { sanitizeError } from "@/lib/api-error";
+import { proofPathsOf } from "@/lib/leave-requests/proof";
 import { REASON_MAX } from "@/lib/input-limits";
 import { appendAuditLog } from "@/lib/audit/store";
 import { remarkClient, resolveRemark } from "@/lib/remarks/presets";
@@ -46,7 +47,9 @@ export async function GET(request) {
     // A stored proof (20261105030000) is not sent with the list: the page asks
     // GET /api/hr/leave-requests/proof?id= for it when HR clicks View. The
     // list only says there is one. Older requests still carry proof_url.
-    const withProofFlag = ({ proof_path: proofPath, ...row }) => ({ ...row, has_stored_proof: Boolean(proofPath) });
+    const withProofFlag = ({ proof_path: proofPath, proof_paths: proofPaths, ...row }) => ({
+      ...row, has_stored_proof: Boolean(proofPath), proof_count: proofPathsOf({ proof_path: proofPath, proof_paths: proofPaths }).length,
+    });
     const [pending, history] = (await Promise.all([
       readAllLeaveRequests({ ...scope, statuses: PENDING }),
       status === "pending" ? [] : readAllLeaveRequests({ ...scope, excludeStatuses: PENDING, submittedSince: since }),

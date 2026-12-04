@@ -41,7 +41,7 @@ const TEXT_CAPS = { reason: [500, "The reason"], note: [500, "The note"] };
  * code allowed to set a status by hand.
  */
 
-const COLUMNS = "id,log_id,employee_id,employee_name,branch_id,log_date,original_status,original_time_in,original_time_out,corrected_time_out,reason,requested_at,status,resolution,approved_by,approved_by_name,approved_at,review_note,corrected_time_in,correction_type,fix_type,reason_code,attachment_path,pay_effect,pay_correction_id";
+const COLUMNS = "id,log_id,employee_id,employee_name,branch_id,log_date,original_status,original_time_in,original_time_out,corrected_time_out,reason,requested_at,status,resolution,approved_by,approved_by_name,approved_at,review_note,corrected_time_in,correction_type,fix_type,reason_code,attachment_path,proof_paths,pay_effect,pay_correction_id";
 
 /** Messages raised by the database functions are written for people; others are not. */
 function rpcFailure(error, fallback) {
@@ -80,7 +80,7 @@ export async function GET(request) {
       const { data: row } = await supabase.from("attendance_corrections").select(COLUMNS).eq("id", evidenceId).maybeSingle();
       if (!row) return NextResponse.json({ error: "Not found." }, { status: 404 });
       if (guard.scope === SCOPE_BRANCH && String(row.branch_id) !== String(guard.branchId)) return NextResponse.json({ error: "That request belongs to another branch." }, { status: 403 });
-      return NextResponse.json({ correction: row, evidence: await correctionEvidence(supabase, row) });
+      return NextResponse.json({ correction: row, evidence: await correctionEvidence(supabase, row, { seesProof: ["hr", "super_admin"].includes(guard.role) }) });
     }
 
     const build = () => {
@@ -119,58 +119,8 @@ export async function POST(request) {
     const body = await request.json().catch(() => ({}));
     // An attendance correction request (2026-11-23): what to fix, the time(s), a preset reason, an attachment.
     if (body.fix_type) return await fileCorrectionRequest(getAdminClient(), guard, body);
-    // Over-long text is refused, not cut short (input limits).
-    const tooLong = textLimitError(body, TEXT_CAPS);
-    if (tooLong) return NextResponse.json({ error: tooLong }, { status: 400 });
-    const logId = normalizeText(body.log_id);
-    const time = normalizeText(body.corrected_time);
-    const reason = normalizeText(body.reason);
-
-    if (!logId) return NextResponse.json({ error: "Choose the record to correct." }, { status: 400 });
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
-      return NextResponse.json({ error: "Enter the corrected time out (HH:MM)." }, { status: 400 });
-    }
-    if (reason.length < 5) return NextResponse.json({ error: "Give a reason for the correction." }, { status: 400 });
-    if (reason.length > 500) return NextResponse.json({ error: "Keep the reason under 500 characters." }, { status: 400 });
-
-    const supabase = getAdminClient();
-
-    // Always the caller's own record: the database function re-checks that
-    // the log belongs to p_employee_id.
-    const logResult = await supabase
-      .from("attendance_logs")
-      .select("id,employee_id,log_date")
-      .eq("id", logId)
-      .maybeSingle();
-    if (logResult.error) throw new Error(logResult.error.message);
-    if (!logResult.data || logResult.data.employee_id !== guard.userId) {
-      return NextResponse.json({ error: "Attendance record not found." }, { status: 404 });
-    }
-
-    // The time is Manila local time on the record's own day.
-    const correctedTimeOut = new Date(`${logResult.data.log_date}T${time}:00+08:00`).toISOString();
-
-    const { data, error } = await supabase.rpc("attendance_request_correction", {
-      p_log_id: logId,
-      p_employee_id: guard.userId,
-      p_corrected_time_out: correctedTimeOut,
-      p_reason: reason,
-    });
-    if (error) return rpcFailure(error, "Unable to submit the correction right now.");
-
-    await appendAuditLog({
-      actor: guard,
-      module: "attendance",
-      action: "correction_request",
-      entity_type: "attendance_log",
-      entity_id: logId,
-      description: `Correction requested for ${logResult.data.log_date}: time out ${time}.`,
-      status: "success",
-      source: "api",
-      metadata: { correction_id: data?.id, employee_id: guard.userId, corrected_time_out: correctedTimeOut, reason },
-    });
-
-    return NextResponse.json({ success: true, correction: data });
+    // The older time-out-only request carries no proof; every request needs one now (2026-12-04).
+    return NextResponse.json({ error: "Request the correction from My Attendance → Request correction, with a proof document.", code: "proof_required" }, { status: 400 });
   } catch (error) {
     return NextResponse.json({ error: sanitizeError(error) }, { status: 500 });
   }

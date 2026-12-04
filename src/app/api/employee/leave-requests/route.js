@@ -10,8 +10,8 @@ import {
 import { createClient } from "@supabase/supabase-js";
 import { requirePermission, resolveTargetUserId, denyForeignBranch } from "@/lib/rbac/guard";
 import { SCOPE_SELF } from "@/lib/rbac/permissions";
-import { LEAVE_PROOF_BUCKET, decodeProofDataUrl, proofPathFor, validateProofUrl } from "@/lib/leave-requests/proof";
-import { LEAVE_ADVANCE_MESSAGE, earliestLeaveStart, meetsAdvanceRule } from "@/lib/leave-requests/advance-rule";
+import { LEAVE_PROOF_BUCKET, checkProofs, proofsFromBody, uploadProofs } from "@/lib/leave-requests/proof";
+import { LEAVE_ADVANCE_MESSAGE, SICK_LEAVE, SICK_LEAVE_MESSAGE, earliestLeaveStart, earliestStartFor, meetsAdvanceRule } from "@/lib/leave-requests/advance-rule";
 import { manilaDateKey } from "@/lib/payroll/periods";
 import { hrAccountIds, notify } from "@/lib/branch-requests-server";
 import { getServiceClient } from "@/lib/supabase/admin";
@@ -136,15 +136,12 @@ export async function POST(request) {
     // itself sends. It used to be stored exactly as sent, and the proof
     // viewer put it straight into HR's page -- a stored XSS any employee
     // could plant (src/lib/leave-requests/proof.js).
-    const proof = validateProofUrl(body.proof_url);
-    if (!proof.ok) {
-      return NextResponse.json({ error: proof.error }, { status: 400 });
-    }
-    // Stored as a file in the private leave-proofs bucket, not in the row
-    // (20261105030000). Its real type must match what it claims to be.
-    const proofFile = proof.value ? decodeProofDataUrl(proof.value) : null;
-    if (proofFile && !proofFile.ok) {
-      return NextResponse.json({ error: proofFile.error }, { status: 400 });
+    // Stored as files in the private leave-proofs bucket, not in the row
+    // (20261105030000). Each file's real type must match what it claims to be.
+    // Required for every leave, filed by the employee or by HR for them (2026-12-04).
+    const proofs = checkProofs(proofsFromBody(body, "proof_url"));
+    if (!proofs.ok) {
+      return NextResponse.json({ error: proofs.error, code: "proof_required" }, { status: 400 });
     }
 
     if (!employeeName || !leaveType || !startDate || !endDate || !reason) {
@@ -177,9 +174,15 @@ export async function POST(request) {
     // A half day follows the requests' filing window (Part B settings: at least 1 day
     // before, late filing up to 2 days after); a whole-day leave keeps the 7-day rule.
     let lateFiling = false;
-    if (halfDay) {
+    const daysAhead = Math.round((Date.parse(`${startDate}T00:00:00Z`) - Date.parse(`${manilaDateKey(submittedAt)}T00:00:00Z`)) / 864e5);
+    if (leaveType === SICK_LEAVE) {
+      // Sick leave (2026-12-04), whole or half day: on or after the sick day, up to 3 days after it; never earlier.
+      if (startDate < earliestStartFor(SICK_LEAVE, manilaDateKey(submittedAt))) {
+        return NextResponse.json({ error: SICK_LEAVE_MESSAGE, code: "sick_leave_window", earliest_start: earliestStartFor(SICK_LEAVE, manilaDateKey(submittedAt)) }, { status: 400 });
+      }
+    } else if (halfDay) {
       const settings = await readRequestSettings(getServiceClient());
-      const days = Math.round((Date.parse(`${startDate}T00:00:00Z`) - Date.parse(`${manilaDateKey(submittedAt)}T00:00:00Z`)) / 864e5);
+      const days = daysAhead;
       if (days < settings.file_days_before) {
         if (days < -settings.late_filing_days_after) {
           return NextResponse.json({ error: `A half day is filed at least ${settings.file_days_before} day${settings.file_days_before === 1 ? "" : "s"} before, or up to ${settings.late_filing_days_after} days after as a late filing. ${startDate} is past that.` }, { status: 400 });
@@ -262,13 +265,9 @@ export async function POST(request) {
     // The submission date and time the 7-day rule was checked against.
     const nowIso = submittedAt.toISOString();
 
-    let proofPath = null;
-    if (proofFile) {
-      proofPath = proofPathFor(employeeId, proofFile.ext, crypto.randomUUID());
-      const upload = await getServiceClient().storage.from(LEAVE_PROOF_BUCKET)
-        .upload(proofPath, proofFile.bytes, { contentType: proofFile.mime, upsert: false });
-      if (upload.error) throw new Error(`The proof document could not be saved: ${upload.error.message}`);
-    }
+    const uploaded = await uploadProofs(getServiceClient(), employeeId, proofs.files);
+    if (uploaded.error) return NextResponse.json({ error: uploaded.error }, { status: 500 });
+    const proofPath = uploaded.paths[0];
 
     const newRequest = normalizeLeaveRequest({
       id: crypto.randomUUID(),
@@ -284,6 +283,7 @@ export async function POST(request) {
       reason: lateFiling ? `${reason} (Late filing)` : reason,
       proof_url: "",
       proof_path: proofPath,
+      proof_paths: uploaded.paths,
       status: "pending_admin",
       submitted_at: nowIso,
       decided_at: null,
@@ -295,7 +295,7 @@ export async function POST(request) {
       saved = await insertLeaveRequest(newRequest);
     } catch (error) {
       // No request, no file: remove the upload rather than leave an orphan.
-      if (proofPath) await getServiceClient().storage.from(LEAVE_PROOF_BUCKET).remove([proofPath]).catch(() => {});
+      await getServiceClient().storage.from(LEAVE_PROOF_BUCKET).remove(uploaded.paths).catch(() => {});
       throw error;
     }
     // HR's bell (2026-10-20 audit): a new request is waiting for a decision.

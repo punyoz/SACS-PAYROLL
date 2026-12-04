@@ -6,6 +6,7 @@ import { manilaDateKey } from "@/lib/payroll/periods";
 import { getServiceClient } from "@/lib/supabase/admin";
 import { eligibilityRefusal } from "@/lib/employees/classification-server";
 import { checkOvertimeRequest, readRequestSettings } from "@/lib/overtime-requests/rules";
+import { LEAVE_PROOF_BUCKET, checkProofs, proofsFromBody, uploadProofs } from "@/lib/leave-requests/proof";
 
 /**
  * My overtime requests (Part B, 2026-11-22). Always the signed-in person's
@@ -54,6 +55,11 @@ export async function POST(request) {
     if (open.error) throw open.error;
     const checked = checkOvertimeRequest(body, { today: manilaDateKey(), settings, open: open.data || [], refusal });
     if (checked.error) return NextResponse.json({ error: checked.error }, { status: 400 });
+    // Proof required (2026-12-04): a task or approval note, …
+    const proofs = checkProofs(proofsFromBody(body, "proof_url"));
+    if (!proofs.ok) return NextResponse.json({ error: proofs.error, code: "proof_required" }, { status: 400 });
+    const uploaded = await uploadProofs(supabase, employeeId, proofs.files);
+    if (uploaded.error) return NextResponse.json({ error: uploaded.error }, { status: 500 });
 
     const name = me?.full_name || String(guard.session?.full_name || "").trim() || "Employee";
     const prepared = { filed_on: manilaDateKey(), period: checked.period_label, cutoff_minutes_with_this: checked.cutoff_minutes_after, limits: settings };
@@ -61,8 +67,10 @@ export async function POST(request) {
       employee_id: employeeId, branch_id: me?.branch_id || null, request_date: date,
       planned_start: body.planned_start, planned_end: body.planned_end, minutes: checked.minutes,
       reason: String(body.reason).trim(), late_filing: checked.late_filing, prepared, filed_by: employeeId, filed_by_name: name,
+      proof_paths: uploaded.paths,
     }).select(COLUMNS).single();
     if (error) {
+      await supabase.storage.from(LEAVE_PROOF_BUCKET).remove(uploaded.paths).catch(() => {});
       if (error.code === "23505") return NextResponse.json({ error: `You already have an overtime request for ${date}.` }, { status: 409 });
       throw error;
     }

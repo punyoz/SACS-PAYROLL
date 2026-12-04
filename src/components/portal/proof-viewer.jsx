@@ -5,6 +5,7 @@ import { DownloadIcon, PaperclipIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { usePortalSession } from "@/components/portal/session";
+import { fetchJson } from "@/lib/portal/api";
 
 /*
  * A leave request's proof document (openProofDocument, public/legacy/js/
@@ -101,4 +102,25 @@ export function useProofViewer() {
   );
 
   return [viewer, open];
+}
+
+/**
+ * A stored request's proof files (2026-12-04: one or more per request): one "View proof"
+ * button, or "Proof 1", "Proof 2", … when there are several. Each file is fetched from
+ * GET /api/hr/leave-requests/proof only when clicked (HR, the Super Admin, the filer).
+ */
+export function ProofLinks({ type = "leave", id, count = 1, size = "sm" }) {
+  const [viewer, open] = useProofViewer();
+  const n = Math.max(1, Number(count) || 1);
+  const load = (i) => open(fetchJson(`/api/hr/leave-requests/proof?type=${type}&id=${encodeURIComponent(id)}&n=${i}`).then((d) => d.proof_url));
+  return (
+    <span className="inline-flex flex-wrap gap-1.5" data-testid="proof-links">
+      {Array.from({ length: n }, (_, i) => (
+        <Button key={i} type="button" variant="outline" size={size} onClick={() => load(i)}>
+          <PaperclipIcon aria-hidden="true" />{n === 1 ? "View proof" : `Proof ${i + 1}`}
+        </Button>
+      ))}
+      {viewer}
+    </span>
+  );
 }
