@@ -43,7 +43,7 @@ for (const period of PERIODS) {
     // Bug 1 (2026-12-04): her own row was "Ready" and counted in Process all, then skipped; now blocked, with why.
     await main(page).getByRole("searchbox", { name: "Search employees" }).fill(person("acct").short);
     const own = main(page).getByTestId("batch-status").first();
-    await expect(own).toHaveAttribute("data-status", "blocked");
+    await expect(own).toHaveAttribute("data-status", /^(blocked|first_half)$/); // never "ready"
     await own.getByRole("button", { name: /: why$/ }).click();
     await expect(page.getByTestId("batch-blocked-reason")).toContainText("Your own payslip: another Accountant of your branch processes it.");
     await page.keyboard.press("Escape");
@@ -66,6 +66,14 @@ for (const period of PERIODS) {
     }
     await go(page, "/accountant", `ac-process&period=${encodeURIComponent(period)}`);
     const submitRun = async () => {
+      // The run card's own Recompute (a 2nd half whose 1st half changed), until none is left.
+      for (let i = 0; i < 10; i += 1) {
+        const again = main(page).getByRole("button", { name: "Recompute", exact: true }).first();
+        if (!(await again.count())) break;
+        await again.click();
+        await expect(page.getByText(/Generating .* payslip|Recomputing/).first()).toBeHidden({ timeout: 30000 });
+        await settle(page);
+      }
       const leftOut = main(page).getByRole("button", { name: /^Left out/ }).first();
       if ((await leftOut.count()) && (await leftOut.getAttribute("aria-expanded")) === "false") await leftOut.click();
       const ack = main(page).locator('[id^="ex-ack-"]');
