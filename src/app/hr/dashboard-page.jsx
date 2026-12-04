@@ -202,7 +202,7 @@ function ActionNeededCard({ data }) {
   const groups = [
     { key: "unconfirmed", title: "Needs HR confirmation", text: "Employment status and type set by default (Regular / Full-time).", href: portalHref("hr-employees", { emp_filter: "unconfirmed" }), rows: a.unconfirmed || [] },
     { key: "probation", title: "Probation ending", text: "Decide the next status before the date.", href: portalHref("hr-employees", { emp_status: "Probationary" }), rows: a.probation_ending || [] },
-    { key: "contract", title: "Contract ending", text: "Renew, end or change the status before the date.", href: portalHref("hr-employees", { emp_status: "Contractual" }), rows: a.contract_ending || [] },
+    { key: "contract", title: "Teacher contract renewal", text: "Probationary teachers: renew the yearly contract by the date (after 3 years they become Regular automatically).", href: portalHref("hr-employees", { emp_status: "Probationary" }), rows: a.contract_ending || [] },
     // 2026-11-22: payroll refuses a ₱0 salary; each name opens that employee's record.
     { key: "salary", title: "Salary not set", text: "₱0 salary: payroll refuses them until it is set (an HR account's salary: Super Admin).", href: portalHref("hr-employees"), rows: a.salary_not_set || [],
       rowHref: (r) => portalHref("hr-employees", { emp_open: r.id }) },

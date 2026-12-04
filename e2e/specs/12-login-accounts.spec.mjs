@@ -55,7 +55,7 @@ function staffBody(who, role, branch) {
 function employeeBody(who, role, branch, overrides = {}) {
   return {
     first_name: who.first, last_name: who.last, email: who.email, role, branch_id: branch, password: ISSUED_PASSWORD,
-    employee_type: role === "accountant" ? "Non-Teaching" : "Teaching", position: role === "accountant" ? "Accountant" : "Teacher",
+    employee_type: role === "accountant" ? "Non-Teaching" : "Teaching", position: role === "accountant" ? "Accountant" : "Faculty",
     employment_type: "Full-time", employment_status: "Probationary", employee_status: "Active", date_hired: "2026-06-01",
     basic_salary: 20000, date_of_birth: who.dob, sex: "Female", civil_status: "Single", address: "12 Mabini St, Pasig City",
     cp_number: `0917${String(Date.now()).slice(-7)}`, sss_number: "1234567890", philhealth_number: "123456789012",

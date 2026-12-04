@@ -19,9 +19,10 @@ const LAST = ["Bautista", "Cabrera", "Dimaculangan", "Espiritu", "Florentino", "
   "Navarro", "Ocampo", "Pangilinan", "Quiambao", "Ramirez", "Santiago", "Tolentino", "Umali", "Valdez", "Yap", "Zamora", "Agbayani", "Buenaventura", "Castillo", "Dizon"];
 
 /** Employee mix: [type, position, monthly basic]. One under the PhilHealth floor, several taxable. */
+// Panel revision 2026-12-04: Teaching staff are Faculty or Department Head; Guidance Counselor is Non-Teaching.
 const EMPLOYEE_PLAN = [
-  ["Teaching", "Teacher", 24000], ["Teaching", "Teacher", 32000], ["Non-Teaching", "Registrar Staff", 16500], ["Teaching", "Teacher", 45000],
-  ["Non-Teaching", "Utility Staff", 9500], ["Teaching", "Teacher", 21000], ["Non-Teaching", "Librarian", 18500], ["Teaching", "Guidance Counselor", 28000],
+  ["Teaching", "Faculty", 24000], ["Teaching", "Faculty", 32000], ["Non-Teaching", "Registrar Staff", 16500], ["Teaching", "Department Head", 45000],
+  ["Non-Teaching", "Utility Staff", 9500], ["Teaching", "Faculty", 21000], ["Non-Teaching", "Librarian", 18500], ["Non-Teaching", "Guidance Counselor", 28000],
 ];
 /** Hire dates: several over 2 years (tenure), one mid-year joiner per small branch. */
 const HIRED = ["2019-06-03", "2021-07-12", "2023-06-05", "2018-06-04", "2024-01-08", "2022-08-01", "2025-06-02", "2020-06-08"];

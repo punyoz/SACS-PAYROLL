@@ -392,8 +392,10 @@ describe("HR needs an employment status and type (Part A, 20261121010000)", () =
     expect(validateStaffRecord(normalizeStaffFields(validBody({ role: "hr", basic_salary: 25000, employment_status: "" })))).toMatch(/employment status/i);
     // No part-time employees (2026-11-23): HR is always Full-time, whatever is sent.
     expect(normalizeStaffFields(validBody({ role: "hr", basic_salary: 25000, employment_type: "Part-time" })).employment_type).toBe("Full-time");
-    expect(validateStaffRecord(normalizeStaffFields(validBody({ role: "hr", basic_salary: 25000, employment_status: "Contractual" })))).toMatch(/contract end date/i);
-    expect(validateStaffRecord(normalizeStaffFields(validBody({ role: "hr", basic_salary: 25000, employment_status: "Contractual", contract_end_date: "2027-05-31" })))).toBeNull();
+    // Panel revision 2026-12-04: Regular or Probationary only; Contractual is refused, with or without an end date.
+    expect(validateStaffRecord(normalizeStaffFields(validBody({ role: "hr", basic_salary: 25000, employment_status: "Contractual" })))).toMatch(/Regular or Probationary/);
+    expect(validateStaffRecord(normalizeStaffFields(validBody({ role: "hr", basic_salary: 25000, employment_status: "Contractual", contract_end_date: "2027-05-31" })))).toMatch(/Regular or Probationary/);
+    expect(validateStaffRecord(normalizeStaffFields(validBody({ role: "hr", basic_salary: 25000, employment_status: "Probationary" })))).toBeNull();
     expect(validateStaffRecord(normalizeStaffFields(validBody({ role: "hr", basic_salary: 25000, employment_status: "Substitute" })))).toMatch(/employment status/i);
   });
 });

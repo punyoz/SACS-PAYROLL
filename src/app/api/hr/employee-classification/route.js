@@ -6,7 +6,7 @@
  *        record dated changes (applied at once when the date is today or past,
  *        else on the date by the nightly job); HR / Super Admin only
  *   POST { action: "confirm", employee_id, remark? }      HR confirms a "Needs HR confirmation" record
- *   POST { action: "override", employee_id, leave_type, year, days, reason }   per-employee leave credits
+ *   Leave credits follow the status (Regular 5, Probationary 3; school policy): no per-employee override (2026-12-04).
  */
 import { NextResponse } from "next/server";
 import { sanitizeError } from "@/lib/api-error";
@@ -17,10 +17,10 @@ import { getServiceClient as getAdminClient } from "@/lib/supabase/admin";
 import { invalidateUsersCache } from "@/lib/auth/users-cache";
 import { refuseOwnItem } from "@/lib/rbac/routing";
 import {
-  CATEGORY_OPTIONS, CLASSIFICATION_FIELDS, CREDIT_LEAVE_TYPES, EMPLOYMENT_STATUS_OPTIONS, EMPLOYMENT_TYPE_OPTIONS,
-  FIELD_LABELS, classificationLabel, classificationOn, payRuleFor,
+  CATEGORY_OPTIONS, CLASSIFICATION_FIELDS, EMPLOYMENT_STATUS_OPTIONS, EMPLOYMENT_TYPE_OPTIONS,
+  FIELD_LABELS, classificationLabel, classificationOn, payRuleFor, probationInfo,
 } from "@/lib/employees/classification";
-import { leaveBalances, loadClassificationContext, loadPayRules, recordClassificationChange } from "@/lib/employees/classification-server";
+import { leaveBalances, loadClassificationContext, loadPayRules, readHrNumber, recordClassificationChange } from "@/lib/employees/classification-server";
 import { conversionPreviewFor } from "@/lib/payroll/leave-conversion-server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,7 +40,7 @@ async function guardWriter(request) {
 /** Why a value cannot be used for a field, or null. */
 function valueError(field, value, hiredOn) {
   if (field === "employee_type") return CATEGORY_OPTIONS.includes(value) ? null : "Choose Teaching or Non-Teaching.";
-  if (field === "employment_status") return EMPLOYMENT_STATUS_OPTIONS.includes(value) ? null : "Choose Regular, Probationary, Provisional or Contractual.";
+  if (field === "employment_status") return EMPLOYMENT_STATUS_OPTIONS.includes(value) ? null : "Choose Regular or Probationary.";
   if (field === "employment_type") return EMPLOYMENT_TYPE_OPTIONS.includes(value) ? null : "Everyone is Full-time.";
   if (field === "on_payroll") return typeof value === "boolean" ? null : "Choose on or off payroll.";
   if (field === "contract_end_date") {
@@ -65,10 +65,16 @@ export async function GET(request) {
     if (!guard.branchExempt && profile.branch_id !== guard.branchId) return NextResponse.json({ error: "That employee is in another branch." }, { status: 403 });
     const history = (changes.get(id) || []).sort((a, b) => String(b.effective_on).localeCompare(String(a.effective_on)) || String(b.created_at).localeCompare(String(a.created_at)));
     const year = Number(today().slice(0, 4));
-    const [balances, payRules] = await Promise.all([leaveBalances(supabase, [id], year), loadPayRules(supabase)]);
+    const [balances, payRules, probationMonths] = await Promise.all([
+      leaveBalances(supabase, [id], year), loadPayRules(supabase), readHrNumber(supabase, "probation_months", 6),
+    ]);
     const now = classificationOn(profile, history, today());
+    // The probation runs from the latest change to Probationary, else the date hired (as employee_probation_end).
+    const probationStart = history.filter((c) => c.field === "employment_status" && c.new_value === "Probationary" && c.effective_on <= today())
+      .map((c) => String(c.effective_on)).sort().pop() || profile.date_hired;
     return NextResponse.json({
-      current: { ...now, classification_unconfirmed: Boolean(profile.classification_unconfirmed), date_hired: profile.date_hired },
+      current: { ...now, classification_unconfirmed: Boolean(profile.classification_unconfirmed), date_hired: profile.date_hired,
+        probation: probationInfo({ ...now, probation_start: probationStart }, today(), probationMonths) },
       history,
       leave: { year, ...(balances[id] || {}), conversion: await conversionPreviewFor(supabase, id, balances[id]) },
       pay_rule: payRuleFor(payRules, now, today()),
@@ -112,27 +118,7 @@ export async function POST(request) {
     }
 
     if (body.action === "override") {
-      const leaveType = String(body.leave_type || "");
-      const year = Number(body.year);
-      const days = Number(body.days);
-      const reason = normalizeText(body.reason).slice(0, 500);
-      if (!CREDIT_LEAVE_TYPES.includes(leaveType)) return NextResponse.json({ error: "Choose the leave type." }, { status: 400 });
-      if (!Number.isInteger(year) || year < 2020 || year > 2100) return NextResponse.json({ error: "Choose the year." }, { status: 400 });
-      if (!Number.isFinite(days) || days < 0 || days > 366 || Math.round(days * 2) !== days * 2) {
-        return NextResponse.json({ error: "Days must be 0 to 366, in half days." }, { status: 400 });
-      }
-      if (reason.length < 5) return NextResponse.json({ error: "Give the reason (at least 5 characters)." }, { status: 400 });
-      const added = await supabase.from("leave_credit_overrides").insert({
-        employee_id: id, leave_type: leaveType, year, days, reason, created_by: guard.userId, created_by_name: actorName(guard),
-      }).select("*").maybeSingle();
-      if (added.error) return NextResponse.json({ error: sanitizeError(added.error) }, { status: 400 });
-      await appendAuditLog({
-        actor: guard, module: "employees", action: "leave_credit_override", entity_type: "employee", entity_id: id,
-        branch_id: profile.branch_id || null, status: "success", source: "api",
-        description: `${who}: ${leaveType} for ${year} set to ${days} day${days === 1 ? "" : "s"} (${reason}), by ${actorName(guard)}.`,
-        metadata: { leave_type: leaveType, year, days, reason, override_id: added.data?.id || null },
-      });
-      return NextResponse.json({ success: true, override: added.data });
+      return NextResponse.json({ error: "Leave credits follow the employment status (Regular 5, Probationary 3 days a year; school policy). They cannot be changed per employee." }, { status: 410 });
     }
 
     const effectiveOn = String(body.effective_on || "");
@@ -145,12 +131,6 @@ export async function POST(request) {
     for (const [field, value] of changes) {
       const error = valueError(field, value, profile.date_hired);
       if (error) return NextResponse.json({ error }, { status: 400 });
-    }
-    // A Contractual employee needs a contract end date (in this change or already on record).
-    const statusTo = changes.find(([f]) => f === "employment_status")?.[1];
-    const endTo = changes.find(([f]) => f === "contract_end_date");
-    if (statusTo === "Contractual" && !(endTo ? endTo[1] : profile.contract_end_date)) {
-      return NextResponse.json({ error: "A Contractual employee needs a contract end date." }, { status: 400 });
     }
 
     const recorded = [];

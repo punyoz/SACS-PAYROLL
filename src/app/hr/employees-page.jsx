@@ -22,7 +22,8 @@ import { SEPARATION_REASONS } from "@/lib/employees/separation-rules";
 import { downloadCsv } from "@/lib/portal/attendance";
 import { UserAvatar } from "@/components/portal/user-avatar";
 import { FilterTabs } from "@/components/portal/filter-tabs";
-import { EMPLOYMENT_STATUS_OPTIONS, EMPLOYMENT_TYPE_OPTIONS } from "@/lib/employees/classification";
+import { EMPLOYMENT_STATUS_OPTIONS, EMPLOYMENT_TYPE_OPTIONS, statusLabel } from "@/lib/employees/classification";
+import { manilaDateKey } from "@/lib/payroll/periods";
 import { useUrlParam } from "@/components/portal/use-url-param";
 import { branchOptions, isArchivedBranch } from "@/lib/branches/archived";
 
@@ -150,7 +151,8 @@ export function EmployeesPage({ refreshKey }) {
       searchValue: (e) => `${e.employment_status || ""}`,
       cell: (e) => (
         <div className="whitespace-nowrap">
-          <span>{[e.employment_status].filter(Boolean).join(" · ") || "—"}</span>
+          {/* shortcut: Year N counts from the date hired, not a later change to Probationary; the Change status dialog shows the exact one. */}
+          <span>{statusLabel({ ...e, probation_start: e.date_hired }, manilaDateKey()) || "—"}</span>
           {e.classification_unconfirmed ? <StatusBadge tone="warning" className="ml-1.5">Needs HR confirmation</StatusBadge> : null}
         </div>
       ),

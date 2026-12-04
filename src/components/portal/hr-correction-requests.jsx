@@ -47,7 +47,12 @@ function Evidence({ id }) {
         <dd>{e.terminal.tapped} of {e.terminal.scheduled} at the branch tapped{e.terminal.offline_suspected ? <StatusBadge tone="warning" className="ml-2">Possibly offline</StatusBadge> : null}</dd></div>
       <div><dt className="text-xs text-muted-foreground">Other requests this cutoff</dt><dd>{e.past_this_cutoff.length ? e.past_this_cutoff.map((p) => `${dayLabel(p.log_date)} (${p.status})`).join(", ") : "None"}</dd></div>
       {e.admin_check?.admin_note ? <div><dt className="text-xs text-muted-foreground">Branch Admin</dt><dd>{e.admin_check.admin_objected ? "Objected: " : "Note: "}{e.admin_check.admin_note}</dd></div> : null}
-      {e.attachment_url ? <div><dt className="text-xs text-muted-foreground">Attachment</dt><dd><a className="underline" href={e.attachment_url} target="_blank" rel="noreferrer">Open the attachment</a></dd></div> : null}
+      {/* Proof files: HR and the Super Admin only (2026-12-04); the branch Admin sees that there is one. */}
+      <div><dt className="text-xs text-muted-foreground">Proof</dt><dd data-testid="correction-proof">
+        {(e.attachment_urls || []).length ? (e.attachment_urls.map((u, i) => (
+          <a key={u} className="mr-3 underline" href={u} target="_blank" rel="noreferrer">{e.attachment_urls.length > 1 ? `Open proof ${i + 1}` : "Open the proof"}</a>
+        ))) : e.proof_count ? `${e.proof_count} file${e.proof_count === 1 ? "" : "s"} attached (HR sees them)` : "None (filed before proof was required)"}
+      </dd></div>
       <div className="rounded-md border p-2" data-testid="correction-pay">
         <dt className="text-xs text-muted-foreground">Pay</dt>
         <dd className="font-medium">{!pay.processed ? "Not paid yet: the day is paid as corrected when its payroll is processed."

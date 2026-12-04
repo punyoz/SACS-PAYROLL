@@ -20,7 +20,7 @@ import { hoursText, overtimePaidText } from "@/lib/overtime-requests/rules";
  *   PATCH { id, decision: "approve" | "reject", note }   (a rejection needs a note)
  */
 
-const COLUMNS = "id,employee_id,branch_id,request_date,planned_start,planned_end,minutes,reason,status,late_filing,prepared,filed_by_name,created_at,decided_by_name,decided_at,decision_note,cancelled_at";
+const COLUMNS = "id,employee_id,branch_id,request_date,planned_start,planned_end,minutes,reason,status,late_filing,prepared,filed_by_name,created_at,decided_by_name,decided_at,decision_note,cancelled_at,proof_paths";
 const STATUSES = ["pending", "approved", "rejected", "cancelled"];
 const hhmm = (t) => String(t || "").slice(0, 5);
 const manilaTime = (iso) => (iso ? new Date(iso).toLocaleTimeString("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit" }) : null);
@@ -57,8 +57,11 @@ async function prepare(supabase, rows) {
     const approvedInCutoff = approvals.data.filter((a) => a.employee_id === r.employee_id && String(a.log_date).slice(0, 10) >= period.start_key && String(a.log_date).slice(0, 10) <= period.end_key)
       .reduce((sum, a) => sum + (Number(a.approved_minutes) || 0), 0);
     const p = person.get(r.employee_id) || {};
+    const { proof_paths: proofPaths, ...rest } = r;
     out.push({
-      ...r,
+      ...rest,
+      // The files stay in the private bucket; HR opens them with GET /api/hr/leave-requests/proof?type=overtime.
+      proof_count: Array.isArray(proofPaths) ? proofPaths.length : 0,
       planned_start: hhmm(r.planned_start),
       planned_end: hhmm(r.planned_end),
       hours_text: hoursText(r.minutes),

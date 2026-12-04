@@ -5,7 +5,6 @@ import { Loader2Icon } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -23,9 +22,9 @@ const show = (field, value) => (field === "on_payroll" ? (value === "true" ? "On
 const fmt = (key) => (key ? new Date(`${key}T00:00:00`).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" }) : "—");
 
 /**
- * Category, employment status, on payroll and contract end
- * date of one employee, changed with an effective date and a reason (Part A).
- * Shows the dated history and this year's leave credits (with overrides).
+ * Category, employment status and on payroll of one employee, changed with an
+ * effective date and a reason (Part A). Shows the dated history and this year's
+ * leave credits, which follow the status (school policy; no override, 2026-12-04).
  */
 export function ClassificationDialog({ employee, open, onOpenChange, onSaved }) {
   const { role, notify } = usePortalSession();
@@ -34,7 +33,6 @@ export function ClassificationDialog({ employee, open, onOpenChange, onSaved }) 
   const [error, setError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [form, setForm] = React.useState({});
-  const [override, setOverride] = React.useState(null);
 
   const load = React.useCallback(async () => {
     if (!employee?.id) return;
@@ -48,7 +46,7 @@ export function ClassificationDialog({ employee, open, onOpenChange, onSaved }) 
     }
   }, [employee?.id]);
 
-  React.useEffect(() => { if (open) { setData(null); setOverride(null); load(); } }, [open, load]);
+  React.useEffect(() => { if (open) { setData(null); load(); } }, [open, load]);
 
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
   const cur = data?.current || {};
@@ -87,20 +85,6 @@ export function ClassificationDialog({ employee, open, onOpenChange, onSaved }) 
     }
   }
 
-  async function saveOverride() {
-    setBusy(true);
-    setError("");
-    try {
-      await fetchJson("/api/hr/employee-classification", jsonBody("POST", { action: "override", employee_id: employee.id, ...override, year: data.leave.year }));
-      setOverride(null);
-      await load();
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const pick = (key, options) => (
     <Select value={form[key] || ""} onValueChange={(v) => set(key, v)} disabled={!canEdit}>
       <SelectTrigger id={`cls-${key}`} className="w-full"><SelectValue placeholder="Select" /></SelectTrigger>
@@ -121,6 +105,8 @@ export function ClassificationDialog({ employee, open, onOpenChange, onSaved }) 
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="font-medium">{classificationLabel(cur)}</span>
+              {cur.probation?.year ? <StatusBadge tone="gold" dot={false}>Probationary: Year {cur.probation.year} of 3</StatusBadge> : null}
+              {cur.probation?.ends_on ? <span className="text-muted-foreground">· Regular from {fmt(cur.probation.ends_on)} (automatic)</span> : null}
               {cur.on_payroll === false ? <StatusBadge tone="muted">Not on payroll</StatusBadge> : null}
               {data.pay_rule ? <span className="text-muted-foreground">· {PAY_BASIS_LABELS[data.pay_rule.pay_basis]}</span> : null}
               {cur.classification_unconfirmed ? <StatusBadge tone="warning">Needs HR confirmation</StatusBadge> : null}
@@ -138,10 +124,6 @@ export function ClassificationDialog({ employee, open, onOpenChange, onSaved }) 
               <section className="grid gap-3 sm:grid-cols-2" aria-label="Change">
                 <div className="space-y-1.5"><Label htmlFor="cls-employee_type">Category</Label>{pick("employee_type", CATEGORY_OPTIONS)}</div>
                 <div className="space-y-1.5"><Label htmlFor="cls-employment_status">Employment status</Label>{pick("employment_status", EMPLOYMENT_STATUS_OPTIONS)}</div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="cls-contract">Contract end date{form.employment_status === "Contractual" ? " *" : ""}</Label>
-                  <DatePicker id="cls-contract" value={form.contract_end_date || ""} onChange={(v) => set("contract_end_date", v)} />
-                </div>
                 <div className="flex items-center justify-between gap-3 rounded-md border p-3 sm:col-span-2">
                   <div>
                     <Label htmlFor="cls-on_payroll">On payroll</Label>
@@ -179,8 +161,6 @@ export function ClassificationDialog({ employee, open, onOpenChange, onSaved }) 
                     <span>{type}</span>
                     <span className="flex items-center gap-3 tabular-nums">
                       <span>{b.used} of {b.allotment} used</span>
-                      {b.override ? <StatusBadge tone="info">Override (computed {b.computed})</StatusBadge> : null}
-                      {canEdit ? <Button size="sm" variant="outline" onClick={() => setOverride({ leave_type: type, days: String(b.allotment), reason: "" })}>Override</Button> : null}
                     </span>
                   </li>
                 ))}
@@ -188,18 +168,7 @@ export function ClassificationDialog({ employee, open, onOpenChange, onSaved }) 
               {data.leave.conversion?.eligible && data.leave.conversion.text ? (
                 <p className="mt-2 text-xs text-muted-foreground" data-testid="hr-leave-conversion-preview">{data.leave.conversion.text}</p>
               ) : null}
-              {override ? (
-                <div className="mt-3 grid gap-3 rounded-md border p-3 sm:grid-cols-[8rem_1fr_auto] sm:items-end">
-                  <div className="space-y-1.5"><Label htmlFor="cls-ov-days">{override.leave_type} days</Label>
-                    <Input id="cls-ov-days" inputMode="decimal" value={override.days} onChange={(e) => setOverride((o) => ({ ...o, days: e.target.value }))} /></div>
-                  <div className="space-y-1.5"><Label htmlFor="cls-ov-reason">Reason *</Label>
-                    <Input id="cls-ov-reason" maxLength={500} value={override.reason} onChange={(e) => setOverride((o) => ({ ...o, reason: e.target.value }))} /></div>
-                  <div className="flex gap-2">
-                    <Button size="sm" onClick={saveOverride} disabled={busy}>Save</Button>
-                    <Button size="sm" variant="ghost" onClick={() => setOverride(null)}>Cancel</Button>
-                  </div>
-                </div>
-              ) : null}
+              <p className="mt-2 text-xs text-muted-foreground">School policy: Regular 5 days a year, Probationary 3, set by the status (pro-rated from the date it changes). Not changed per employee.</p>
             </section>
           </div>
         )}

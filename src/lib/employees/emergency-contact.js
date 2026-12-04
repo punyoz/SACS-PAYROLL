@@ -14,7 +14,9 @@
  * (GET /api/legacy-auth/update-profile).
  *
  *   emergency_contact_name          1-100 chars, letters, spaces, - ' .
- *   emergency_contact_relationship  one of EMERGENCY_RELATIONSHIP_OPTIONS
+ *   emergency_contact_relationship  one of EMERGENCY_RELATIONSHIP_OPTIONS; "Others" is
+ *                                   stored as "Others: <who>" (2-60 chars, sent as
+ *                                   emergency_contact_relationship_other)
  *   emergency_contact_address       5-200 chars
  *   emergency_contact_number        11-digit PH mobile, 09XXXXXXXXX, not the
  *                                   account holder's own number
@@ -27,9 +29,25 @@ import { normalizeDigits, normalizeText } from "@/lib/auth/normalize";
 import { PERSON_NAME_PATTERN } from "@/lib/person-name";
 import { digitsOrNull } from "@/lib/input-limits";
 
-export const EMERGENCY_RELATIONSHIP_OPTIONS = [
-  "Spouse", "Parent", "Child", "Sibling", "Guardian", "Relative", "Partner", "Friend", "Other",
-];
+// Panel revision 2026-12-04: Relative, Partner and Friend became "Others (specify)".
+export const EMERGENCY_RELATIONSHIP_OPTIONS = ["Spouse", "Parent", "Child", "Sibling", "Guardian", "Others"];
+export const RELATIONSHIP_OTHERS = "Others";
+export const RELATIONSHIP_OTHER_MAX = 60;
+const RETIRED_RELATIONSHIPS = ["Relative", "Partner", "Friend"];
+const OTHER_PATTERN = /^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .,'()/-]*$/;
+
+/** A stored relationship as the form's two fields: "Others: Cousin" -> { relationship: "Others", other: "Cousin" }. */
+export function splitRelationship(value) {
+  const text = String(value ?? "").trim();
+  const m = /^others?\s*:\s*(.*)$/i.exec(text);
+  if (m) return { relationship: RELATIONSHIP_OTHERS, other: m[1].trim() };
+  const fixed = EMERGENCY_RELATIONSHIP_OPTIONS.find((o) => o.toLowerCase() === text.toLowerCase());
+  if (fixed) return { relationship: fixed, other: "" };
+  if (/^others?$/i.test(text)) return { relationship: RELATIONSHIP_OTHERS, other: "" };
+  // A retired word shows as Others with the word kept; any other word is not a relationship.
+  const retired = RETIRED_RELATIONSHIPS.find((w) => w.toLowerCase() === text.toLowerCase());
+  return retired ? { relationship: RELATIONSHIP_OTHERS, other: retired } : { relationship: "", other: "" };
+}
 
 /** The four request / profiles fields, in form order. */
 export const EMERGENCY_CONTACT_FIELDS = [
@@ -53,11 +71,14 @@ function collapseSpaces(value) {
 
 /** Normalised emergency-contact fields from a request body. */
 export function normalizeEmergencyContact(body = {}) {
-  const relationship = normalizeText(body.emergency_contact_relationship).toLowerCase();
+  const raw = normalizeText(body.emergency_contact_relationship);
+  const split = raw ? splitRelationship(raw) : { relationship: "", other: "" };
+  const other = collapseSpaces(body.emergency_contact_relationship_other) || split.other;
+  // "Others" with no text stays "Others" so the check can ask for it.
+  const relationship = split.relationship === RELATIONSHIP_OTHERS && other ? `${RELATIONSHIP_OTHERS}: ${other}` : split.relationship;
   return {
     emergency_contact_name: collapseSpaces(body.emergency_contact_name),
-    emergency_contact_relationship:
-      EMERGENCY_RELATIONSHIP_OPTIONS.find((option) => option.toLowerCase() === relationship) || "",
+    emergency_contact_relationship: relationship,
     emergency_contact_address: collapseSpaces(body.emergency_contact_address),
     // Letters are kept, so the number check refuses them instead of dropping them.
     emergency_contact_number: digitsOrNull(body.emergency_contact_number) ?? normalizeText(body.emergency_contact_number),
@@ -79,6 +100,8 @@ export function validateEmergencyContact(contact, ownNumber = "") {
   if (!contact.emergency_contact_relationship) {
     return `Select the emergency contact's relationship: ${EMERGENCY_RELATIONSHIP_OPTIONS.join(", ")}.`;
   }
+  const relationshipError = relationshipOtherError(contact.emergency_contact_relationship);
+  if (relationshipError) return relationshipError;
 
   const address = contact.emergency_contact_address;
   if (!address) return "Emergency contact address is required.";
@@ -95,6 +118,16 @@ export function validateEmergencyContact(contact, ownNumber = "") {
   if (ownNumber && number === normalizeDigits(ownNumber)) {
     return "Emergency contact number must be different from the account holder's own number.";
   }
+  return null;
+}
+
+/** Why an "Others" relationship is incomplete, or null (fixed options pass). */
+export function relationshipOtherError(value) {
+  const { relationship, other } = splitRelationship(value);
+  if (relationship !== RELATIONSHIP_OTHERS) return null;
+  if (!other) return "Specify the relationship (Others), e.g. Cousin or Friend.";
+  if (other.length < 2 || other.length > RELATIONSHIP_OTHER_MAX) return `Specify the relationship in 2 to ${RELATIONSHIP_OTHER_MAX} characters.`;
+  if (!OTHER_PATTERN.test(other)) return "The relationship may contain letters, spaces and . , ' ( ) / - only.";
   return null;
 }
 

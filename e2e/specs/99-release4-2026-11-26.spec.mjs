@@ -8,6 +8,7 @@ import { main, settle } from "../support/portal.mjs";
 import { api, choose, manilaDay, newRequest, pickDate, writeRemark } from "../support/flow.mjs";
 import { db, profileByEmail, psql, rows } from "../support/db.mjs";
 import { ACCOUNTS } from "../accounts.mjs";
+import { PROOFS, PROOF_FILE } from "../support/proof.mjs";
 
 const PROFILE = { employee: "emp-profile", hr: "hr-profile", accountant: "ac-profile", admin: "adm-profile", super_admin: "sa-profile" };
 
@@ -61,6 +62,9 @@ test("leave types: bereavement (relationship, date of death, its own pool) to HR
     await pickDate(page, form.getByLabel("Start date"), start);
     await pickDate(page, form.getByLabel("End date"), end);
     await form.getByPlaceholder("State the reason for your leave request").fill(reason);
+    // Bereavement asks for the death certificate or a notice (2026-12-04).
+    await expect(form.getByTestId("proof-hint")).toContainText("death certificate");
+    await form.locator("#leave-proof").setInputFiles(PROOF_FILE);
     await form.getByRole("button", { name: /Submit/ }).click();
     await settle(page);
     const [saved] = await rows(db().from("leave_requests").select("id,leave_type,event_relationship,event_date,status").eq("employee_id", ana.id).eq("reason", reason));
@@ -68,10 +72,10 @@ test("leave types: bereavement (relationship, date of death, its own pool) to HR
     leaveId = saved.id;
     // The server checks the details too.
     // Other days than the leave just filed (an overlapping request is refused first, 409).
-    const noRel = await api(page, "POST", "/api/me/leave-requests", { leave_type: "Bereavement Leave", pay_status: "with_pay", start_date: manilaDay(4), end_date: manilaDay(4), reason: "E2E no relationship", event_date: died });
+    const noRel = await api(page, "POST", "/api/me/leave-requests", { proofs: PROOFS, leave_type: "Bereavement Leave", pay_status: "with_pay", start_date: manilaDay(4), end_date: manilaDay(4), reason: "E2E no relationship", event_date: died });
     expect(noRel.status).toBe(400);
     expect(noRel.data.code).toBe("bereavement_details");
-    const tooLong = await api(page, "POST", "/api/me/leave-requests", { leave_type: "Bereavement Leave", pay_status: "with_pay", start_date: manilaDay(5), end_date: manilaDay(9), reason: "E2E too long", event_relationship: "sibling", event_date: died });
+    const tooLong = await api(page, "POST", "/api/me/leave-requests", { proofs: PROOFS, leave_type: "Bereavement Leave", pay_status: "with_pay", start_date: manilaDay(5), end_date: manilaDay(9), reason: "E2E too long", event_relationship: "sibling", event_date: died });
     expect(tooLong.status).toBe(400);
     expect(tooLong.data.error).toBe("Bereavement Leave is at most 3 days.");
   });

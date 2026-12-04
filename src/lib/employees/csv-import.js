@@ -21,8 +21,7 @@ export const IMPORT_COLUMNS = [
   ["branch", "Branch *"],
   ["employee_type", "Category * (Teaching / Non-Teaching)"],
   ["position", "Position *"],
-  ["employment_status", "Employment status * (Regular / Probationary / Provisional / Contractual)"],
-  ["contract_end_date", "Contract end date (Contractual: YYYY-MM-DD)"],
+  ["employment_status", "Employment status * (Regular / Probationary)"],
   ["employee_status", "Account status (default Active)"],
   ["date_hired", "Date hired * (YYYY-MM-DD)"],
   ["basic_salary", "Basic salary (monthly) *"],
@@ -36,7 +35,7 @@ export const IMPORT_COLUMNS = [
   ["pagibig_number", "Pag-IBIG number *"],
   ["tin_number", "TIN *"],
   ["emergency_contact_name", "Emergency contact name *"],
-  ["emergency_contact_relationship", "Emergency contact relationship *"],
+  ["emergency_contact_relationship", "Emergency contact relationship * (Spouse / Parent / Child / Sibling / Guardian / Others: who)"],
   ["emergency_contact_address", "Emergency contact address *"],
   ["emergency_contact_number", "Emergency contact number *"],
 ];
@@ -55,6 +54,11 @@ const KEY_BY_HEADER = new Map([
   ["employment_type", "employment_type"],
   ["employment type", "employment_type"],
   ["employment type * (full-time / part-time)", "employment_type"],
+  // Templates from before 2026-12-04 (four statuses, a contract end date column) still import; the date is ignored.
+  ["employment status * (regular / probationary / provisional / contractual)", "employment_status"],
+  ["contract_end_date", "contract_end_date"],
+  ["contract end date (contractual: yyyy-mm-dd)", "contract_end_date"],
+  ["emergency contact relationship *", "emergency_contact_relationship"],
 ]);
 
 /** RFC 4180 CSV: quoted fields, "" inside quotes, commas and line breaks in quotes, CRLF, a BOM. */

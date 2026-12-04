@@ -27,6 +27,8 @@ test("leave: employee files → admin sees it view-only → HR approves → empl
     await form.getByRole("button", { name: /Submit/ }).click();
     await expect(form.getByText("Leave type is required.")).toBeVisible();
     await expect(form.getByText("Reason is required.")).toBeVisible();
+    // A proof is required on every request (2026-12-04).
+    await expect(form.getByText("Attach a proof document: every request needs at least one.")).toBeVisible();
   });
 
   await step(page, "Employee > Leave > file Vacation Leave", async () => {

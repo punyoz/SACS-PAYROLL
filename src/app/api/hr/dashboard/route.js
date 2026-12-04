@@ -15,6 +15,7 @@ import { fetchAllIn } from "@/lib/supabase/fetch-all";
 import { isOnPayroll } from "@/lib/payroll/on-payroll";
 import { isArchivedBranch } from "@/lib/branches/archived";
 import { dayLabel } from "@/lib/date-label";
+import { probationInfo } from "@/lib/employees/classification";
 
 
 // Statuses attendance_missing_days leaves out (20261110020000 private.is_active_staff).
@@ -157,21 +158,23 @@ export async function GET(request) {
       // Not the viewer's own record: another HR confirms it.
       const ids = employees.map((u) => u.id).filter((id) => id !== guard.userId);
       const [rows, cfg] = await Promise.all([
-        fetchAllIn(() => supabase.from("profiles").select("id,full_name,employment_status,contract_end_date,classification_unconfirmed").order("id", { ascending: true }), "id", ids),
+        fetchAllIn(() => supabase.from("profiles").select("id,full_name,employee_type,employment_status,date_hired,classification_unconfirmed").order("id", { ascending: true }), "id", ids),
         supabase.from("system_config").select("key,value").eq("section", "hr").in("key", ["probation_reminder_days", "contract_reminder_days"]),
       ]);
       const days = (key) => Number((cfg.data || []).find((r) => r.key === key)?.value) || 30;
       const plus = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
       const people = rows.data || [];
-      const probation = await Promise.all(people.filter((p) => ["Probationary", "Provisional"].includes(p.employment_status)).map(async (p) => {
+      const probation = await Promise.all(people.filter((p) => p.employment_status === "Probationary").map(async (p) => {
         const end = await supabase.rpc("employee_probation_end", { p_employee: p.id });
         return { id: p.id, full_name: p.full_name, due_on: end.data || null };
       }));
       actionNeeded = {
         unconfirmed: people.filter((p) => p.classification_unconfirmed).map((p) => ({ id: p.id, full_name: p.full_name })),
         probation_ending: probation.filter((p) => p.due_on && p.due_on >= today && p.due_on <= plus(days("probation_reminder_days"))),
-        contract_ending: people.filter((p) => p.contract_end_date && p.contract_end_date >= today && p.contract_end_date <= plus(days("contract_reminder_days")))
-          .map((p) => ({ id: p.id, full_name: p.full_name, due_on: p.contract_end_date })),
+        // A probationary teacher's yearly contract renewal (2026-12-04; school manual: renewable every year).
+        contract_ending: people.map((p) => ({ p, info: probationInfo({ ...p, probation_start: p.date_hired }, today) }))
+          .filter(({ info }) => info?.renewal_on && info.renewal_on >= today && info.renewal_on <= plus(days("contract_reminder_days")))
+          .map(({ p, info }) => ({ id: p.id, full_name: p.full_name, due_on: info.renewal_on, label: `Year ${info.year} → ${info.year + 1}` })),
         salary_not_set: [],
         date_hired_not_set: [],
         branch_not_set: [],

@@ -39,7 +39,7 @@ test.afterAll(async () => { await travelHome(); await setSwitch(true); await ret
 function person(branchId, n) {
   return {
     first_name: n === 1 ? "Proofa" : "Proofb", last_name: `Override ${String(stamp).slice(-6).replace(/\d/g, (d) => "abcdefghij"[d])}`, email: `proof${n}.${stamp}@e2e.test`, role: "employee", branch_id: branchId,
-    employee_type: "Teaching", position: "Employee", employment_type: "Full-time", employment_status: "Probationary",
+    employee_type: "Teaching", position: "Faculty", employment_type: "Full-time", employment_status: "Probationary",
     employee_status: "Active", date_hired: "2026-09-23", basic_salary: 17000, date_of_birth: `199${n}-0${n}-1${n}`, sex: "Male",
     civil_status: "Single", address: "1 Proof St, Pasig City", cp_number: `0917${String(stamp).slice(-6)}${n}`,
     sss_number: `34${String(stamp).slice(-7)}${n}`, philhealth_number: `12${String(stamp).slice(-9)}${n}`, pagibig_number: `13${String(stamp).slice(-9)}${n}`, tin_number: `5${String(stamp).slice(-7)}${n}`,

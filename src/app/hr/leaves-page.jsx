@@ -23,7 +23,7 @@ import { useConfirm } from "@/components/portal/confirm-dialog";
 import { DecisionRemarkDialog } from "@/components/portal/remark-field";
 import { DataTable } from "@/components/portal/data-table";
 import { EmptyState, ErrorState } from "@/components/portal/empty-state";
-import { useProofViewer } from "@/components/portal/proof-viewer";
+import { ProofLinks, useProofViewer } from "@/components/portal/proof-viewer";
 import { RequestStatusBadge, StatusBadge } from "@/components/portal/status-badge";
 import { STATUS_TONES } from "@/lib/branch-requests";
 import { usePortalSession } from "@/components/portal/session";
@@ -167,7 +167,8 @@ export function LeavesPage({ refreshKey }) {
     { key: "reason", header: "Reason", className: "max-w-48 truncate text-muted-foreground", cell: (r) => r.reason || "—", searchValue: (r) => r.reason },
     // 2026-11-24: the branch Admin follows the request; HR and the Admin can message each other on it.
     { key: "branch_admin", header: <span className="sr-only">Messages with the branch Admin</span>, align: "right", cell: (r) => <ItemThread itemType="leave_request" itemId={r.id} title={`Messages · ${r.employee_name || "leave request"}`} /> },
-    { key: "proof", header: "Proof", cell: (r) => (range(r).proof ? <Button variant="outline" size="sm" onClick={() => openProof(r)}><PaperclipIcon aria-hidden="true" />View</Button> : "—") },
+    { key: "proof", header: "Proof", cell: (r) => (r.has_stored_proof ? <ProofLinks type="leave" id={r.id} count={r.proof_count} />
+      : range(r).proof ? <Button variant="outline" size="sm" onClick={() => openProof(r)}><PaperclipIcon aria-hidden="true" />View</Button> : "—") },
     {
       key: "status",
       header: "Decision",
@@ -274,7 +275,9 @@ export function LeavesPage({ refreshKey }) {
                       <AdminRecommendation rec={recs.get(req.id)} />
                     </div>
                     <div className="mt-auto flex flex-wrap items-center gap-2">
-                      {x.proof ? <Button variant="outline" size="sm" onClick={() => openProof(req)}><PaperclipIcon aria-hidden="true" />View proof</Button> : null}
+                      {req.has_stored_proof ? <ProofLinks type="leave" id={req.id} count={req.proof_count} />
+                        : x.proof ? <Button variant="outline" size="sm" onClick={() => openProof(req)}><PaperclipIcon aria-hidden="true" />View proof</Button>
+                          : <span className="text-xs text-warning" data-testid="no-proof">No proof (filed before proof was required)</span>}
                       {String(req.employee_id) === myId ? <p className="ml-auto text-xs text-muted-foreground" data-testid="own-request">Your own request: another HR officer decides it</p> : (
                       <div className="ml-auto flex gap-2">
                         <Button variant="destructive" size="sm" onClick={() => decide(req, "reject")} disabled={Boolean(busy)}><XIcon aria-hidden="true" />Reject</Button>

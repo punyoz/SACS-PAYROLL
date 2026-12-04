@@ -62,7 +62,9 @@ describe("Leave requests: at least 7 days before the start date", () => {
         "Content-Type": "application/json",
         cookie: `${SESSION_COOKIE}=${createSessionToken({ user_id: EMP, role: "employee", branch_id: "branch-a", email: "ella@sacs.test", full_name: "Ella Employee", session_id: "s-1" })}`,
       },
-      body: JSON.stringify({ leave_type: "Vacation Leave", pay_status: "with_pay", start_date: startDate, end_date: startDate, reason: "Family trip" }),
+      // A proof is required on every request (2026-12-04).
+      body: JSON.stringify({ leave_type: "Vacation Leave", pay_status: "with_pay", start_date: startDate, end_date: startDate, reason: "Family trip",
+        proofs: [`data:application/pdf;base64,${Buffer.from("%PDF-1.7\n%t\n").toString("base64")}`] }),
     }));
 
     it("rejects a start date 6 days away (Oct 19) with the rule's message", async () => {

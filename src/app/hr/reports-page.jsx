@@ -195,7 +195,7 @@ export function ReportsPage() {
                   <SelectTrigger id="hr-report-employment" className="w-full"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Any</SelectItem>
-                    {["Regular", "Probationary", "Provisional", "Contractual", "Maintenance"].map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                    {["Regular", "Probationary", "Maintenance"].map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>

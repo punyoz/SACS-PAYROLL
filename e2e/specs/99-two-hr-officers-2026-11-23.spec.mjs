@@ -11,6 +11,7 @@ import { main, settle } from "../support/portal.mjs";
 import { api, manilaDay, shownDay } from "../support/flow.mjs";
 import { db, profileByEmail, psql, rows } from "../support/db.mjs";
 import { ACCOUNTS } from "../accounts.mjs";
+import { PROOFS } from "../support/proof.mjs";
 
 const lastWeekday = () => {
   for (let n = 1; n < 10; n += 1) {
@@ -37,7 +38,7 @@ test("two HR officers: the other one decides; never Approve on your own; branch 
 
     await step(page, "Hector files his own correction: it waits for Hana (another HR), not the Super Admin", async () => {
       await as(page, "hr", "hr-my-leave");
-      const filed = await api(page, "POST", "/api/attendance/corrections", { log_id: log.id, fix_type: "missing_in", time_in: "08:00", time_out: "17:00", reason_code: "forgot_in" });
+      const filed = await api(page, "POST", "/api/attendance/corrections", { proofs: PROOFS, log_id: log.id, fix_type: "missing_in", time_in: "08:00", time_out: "17:00", reason_code: "forgot_in" });
       expect(filed.status, JSON.stringify(filed.data)).toBe(200);
       requestId = filed.data.correction.id;
       const who = await api(page, "GET", "/api/me/approver");

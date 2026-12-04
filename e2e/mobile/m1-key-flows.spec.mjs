@@ -10,6 +10,7 @@ import { PAGES, main, navTo, settle, pageOverflow } from "../support/portal.mjs"
 import { api, choose, confirm, manilaDay, pickDate, refresh, newRequest } from "../support/flow.mjs";
 import { db, profileByEmail, rows } from "../support/db.mjs";
 import { ACCOUNTS, ROLES } from "../accounts.mjs";
+import { PROOF_FILE } from "../support/proof.mjs";
 
 const REASON = `E2E phone leave ${Date.now().toString(36)}`;
 
@@ -49,6 +50,7 @@ test("phone: Employee files a leave; HR rejects it from the phone; Employee sees
     await pickDate(page, form.getByLabel("Start date"), day);
     await pickDate(page, form.getByLabel("End date"), day);
     await form.getByPlaceholder("State the reason for your leave request").fill(REASON);
+    await form.locator("#leave-proof").setInputFiles(PROOF_FILE);
     await form.getByRole("button", { name: /Submit/ }).click();
     await settle(page);
     await expect.poll(async () => (await rows(db().from("leave_requests").select("id").eq("employee_id", ana.id).eq("reason", REASON))).length, { timeout: 30000 }).toBe(1);

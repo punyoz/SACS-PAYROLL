@@ -9,6 +9,28 @@
 import { normalizeText } from "@/lib/auth/normalize";
 
 export const POSITION_MIN = 2;
+// Panel revision 2026-12-04: a Teaching employee is Faculty or a Department Head, nothing else;
+// "Employee" is not a position (and "Teacher" became Faculty).
+export const TEACHING_POSITIONS = ["Faculty", "Department Head"];
+const RETIRED_POSITIONS = ["employee", "teacher"];
+
+/** The positions offered for a category: Teaching gets the two teaching positions, Non-Teaching the rest of `all`. */
+export function positionsForCategory(category, all = []) {
+  if (category === "Teaching") return [...TEACHING_POSITIONS];
+  const teaching = TEACHING_POSITIONS.map((p) => p.toLowerCase());
+  return all.filter((p) => !teaching.includes(positionKey(p)) && !RETIRED_POSITIONS.includes(positionKey(p)));
+}
+
+/** Why a position does not fit the category, or null. */
+export function positionCategoryError(category, position) {
+  const key = positionKey(position);
+  if (!key) return null;
+  if (key === "employee") return 'Choose the position: "Employee" is not a position.';
+  const teaching = TEACHING_POSITIONS.some((p) => p.toLowerCase() === key);
+  if (category === "Teaching" && !teaching) return "A Teaching employee's position is Faculty or Department Head.";
+  if (category === "Non-Teaching" && (teaching || key === "teacher")) return "Faculty and Department Head are Teaching positions: choose a Non-Teaching position or change the category.";
+  return null;
+}
 export const POSITION_MAX = 80;
 export const POSITION_PATTERN = /^[A-Za-zÀ-ÖØ-öø-ÿ0-9][A-Za-zÀ-ÖØ-öø-ÿ0-9 .,'()/&-]*$/;
 

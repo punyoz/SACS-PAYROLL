@@ -2,7 +2,9 @@
 
 import { dateLabel } from "@/lib/portal/payroll-preview";
 
-import { AttendanceCorrectionByDate, MyCorrectionRequests, useMyCorrections } from "@/components/portal/attendance-correction-form";
+import { MyCorrectionRequests, useMyCorrections } from "@/components/portal/attendance-correction-form";
+import { ProofFilesInput } from "@/components/portal/proof-files-input";
+import { proofFilesError, proofHint, readProofFiles } from "@/lib/leave-requests/proof-hints";
 import { describeSplit, splitForBalance } from "@/lib/leave-requests/split";
 import * as React from "react";
 import { useForm } from "react-hook-form";
@@ -12,7 +14,6 @@ import { CalendarOffIcon, Loader2Icon, PlusIcon, SendIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,20 +29,19 @@ import { isPendingRequest } from "@/components/portal/status-badge";
 import { RequestStatusBadge } from "@/components/portal/status-badge";
 import { usePortalSession } from "@/components/portal/session";
 import { apiFetch, fetchJson, jsonBody } from "@/lib/portal/api";
-import { LEAVE_ADVANCE_DAYS, LEAVE_ADVANCE_MESSAGE, earliestLeaveStart } from "@/lib/leave-requests/advance-rule";
+import { LEAVE_ADVANCE_DAYS, LEAVE_ADVANCE_MESSAGE, SICK_LEAVE, SICK_LEAVE_LATE_DAYS, SICK_LEAVE_MESSAGE, earliestLeaveStart, earliestStartFor } from "@/lib/leave-requests/advance-rule";
 import { REASON_MAX } from "@/lib/input-limits";
 import { BEREAVEMENT_LEAVE, BEREAVEMENT_RELATIONSHIPS, leavePoolText } from "@/lib/employees/classification";
 import { manilaDateKey } from "@/lib/payroll/periods";
 
 /*
  * Leave request (submitLeaveRequest, public/legacy/js/employee.js): the same
- * fields, rules and POST /api/me/leave-requests body. The proof file is
- * sent as a data URL, under 2 MB, PDF / PNG / JPEG.
+ * fields, rules and POST /api/me/leave-requests body. The proof files (required,
+ * 2026-12-04) are sent as data URLs in `proofs`, each under 2 MB, PDF / PNG / JPEG.
  */
 
 // Yearly credits; statutory leaves (maternity, paternity, …) are added when the person may file them.
 const LEAVE_TYPES = ["Sick Leave", "Vacation Leave", "Emergency Leave"];
-const MAX_PROOF_BYTES = 2 * 1024 * 1024;
 
 const schema = z.object({
   leave_type: z.string().min(1, "Leave type is required."),
@@ -51,7 +51,8 @@ const schema = z.object({
   start_date: z.string().min(1, "Start date is required."),
   end_date: z.string(),
   reason: z.string().trim().min(1, "Reason is required."),
-  proof: z.any().optional(),
+  // One or more files, required for every request (2026-12-04).
+  proof: z.array(z.any()).default([]),
   // Bereavement (2026-11-26): whose death and when.
   event_relationship: z.string().optional(),
   event_date: z.string().optional(),
@@ -70,26 +71,21 @@ const schema = z.object({
 }).refine((v) => v.day_length !== "full" || !v.start_date || !v.end_date || v.start_date <= v.end_date, {
   path: ["end_date"],
   message: "End date must be on or after the start date.",
-}).refine((v) => v.day_length !== "full" || v.leave_type === BEREAVEMENT_LEAVE || !v.start_date || v.start_date >= earliestLeaveStart(), {
+}).refine((v) => v.day_length !== "full" || v.leave_type === BEREAVEMENT_LEAVE || v.leave_type === SICK_LEAVE || !v.start_date || v.start_date >= earliestLeaveStart(), {
   // Checked again by the server against its own clock (a half day: the requests' window, on the server).
   path: ["start_date"],
   message: LEAVE_ADVANCE_MESSAGE,
-}).refine((v) => !v.proof || v.proof.size <= MAX_PROOF_BYTES, {
-  path: ["proof"],
-  message: "Proof file must be less than 2MB.",
+}).refine((v) => v.leave_type !== SICK_LEAVE || !v.start_date || v.start_date >= earliestStartFor(SICK_LEAVE), {
+  // Sick leave (2026-12-04): on or after the sick day, up to 3 days after it.
+  path: ["start_date"],
+  message: SICK_LEAVE_MESSAGE,
+}).superRefine((v, ctx) => {
+  const error = proofFilesError(v.proof);
+  if (error) ctx.addIssue({ code: "custom", path: ["proof"], message: error });
 });
 
-const DEFAULTS = { leave_type: "", pay_status: "with_pay", day_length: "full", start_date: "", end_date: "", reason: "", proof: undefined, event_relationship: "", event_date: "" };
+const DEFAULTS = { leave_type: "", pay_status: "with_pay", day_length: "full", start_date: "", end_date: "", reason: "", proof: [], event_relationship: "", event_date: "" };
 const HALF_LABEL = { AM: "Half day: morning (AM)", PM: "Half day: afternoon (PM)" };
-
-function readAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error("Failed to read file."));
-    reader.readAsDataURL(file);
-  });
-}
 
 // mode "full": whole day(s); "half": the morning or afternoon of one day (Leave & Overtime, 2026-11-22).
 function LeaveRequestForm({ onSubmitted, balance = null, filing = null, mode = "full" }) {
@@ -98,12 +94,14 @@ function LeaveRequestForm({ onSubmitted, balance = null, filing = null, mode = "
   const [fileKey, setFileKey] = React.useState(0);
   const defaults = React.useMemo(() => ({ ...DEFAULTS, day_length: mode === "half" ? "AM" : "full" }), [mode]);
   const form = useForm({ resolver: zodResolver(schema), defaultValues: defaults });
-  // Days before today + 7 (Manila) cannot be picked.
-  const earliest = earliestLeaveStart();
+  // Days before today + 7 (Manila) cannot be picked; sick leave: from 3 days ago (2026-12-04).
+  const earliestOther = earliestLeaveStart();
   const startDate = form.watch("start_date");
   const endDate = form.watch("end_date");
   const payStatus = form.watch("pay_status");
   const leaveType = form.watch("leave_type");
+  const sick = leaveType === SICK_LEAVE;
+  const earliest = sick ? earliestStartFor(SICK_LEAVE) : earliestOther;
   const dayLength = form.watch("day_length");
   const half = dayLength !== "full";
   // Statutory / school-policy types: per event, never from the leave credits (2026-11-26).
@@ -125,7 +123,7 @@ function LeaveRequestForm({ onSubmitted, balance = null, filing = null, mode = "
       return;
     }
     try {
-      const proofUrl = values.proof ? await readAsDataUrl(values.proof) : "";
+      const proofs = await readProofFiles(values.proof);
       const response = await apiFetch("/api/me/leave-requests", jsonBody("POST", {
         employee_id: String(ctx?.employee_id || "").trim(),
         employee_name: employeeName,
@@ -137,7 +135,7 @@ function LeaveRequestForm({ onSubmitted, balance = null, filing = null, mode = "
         ...(values.day_length === "full" ? {} : { half_day: values.day_length }),
         ...(values.leave_type === BEREAVEMENT_LEAVE ? { event_relationship: values.event_relationship, event_date: values.event_date } : {}),
         reason: values.reason.trim(),
-        proof_url: proofUrl,
+        proofs,
       }));
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || "Failed to submit leave request.");
@@ -251,10 +249,12 @@ function LeaveRequestForm({ onSubmitted, balance = null, filing = null, mode = "
           render={({ field }) => (
             <FormItem>
               <FormLabel>{half ? "Date" : "Start date"}</FormLabel>
-              <FormControl><DatePicker value={field.value} onChange={field.onChange} min={half || bereavement ? undefined : earliest} /></FormControl>
-              <FormDescription>
+              <FormControl><DatePicker value={field.value} onChange={field.onChange} min={bereavement || (half && !sick) ? undefined : earliest} /></FormControl>
+              <FormDescription data-testid="leave-start-hint">
                 {bereavement
                   ? "Not filed 7 days ahead: it starts on or after the date of death."
+                  : sick
+                  ? `Filed after the sick day, up to ${SICK_LEAVE_LATE_DAYS} days after it: ${new Date(`${earliest}T00:00:00`).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })} or later.`
                   : half
                   ? `At least ${filing?.file_days_before ?? 1} day${(filing?.file_days_before ?? 1) === 1 ? "" : "s"} before, or up to ${filing?.late_filing_days_after ?? 2} days after as a late filing.`
                   : `At least ${LEAVE_ADVANCE_DAYS} days from today: ${new Date(`${earliest}T00:00:00`).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })} or later.`}
@@ -297,20 +297,11 @@ function LeaveRequestForm({ onSubmitted, balance = null, filing = null, mode = "
           name="proof"
           render={({ field }) => (
             <FormItem className="sm:col-span-2">
-              <FormLabel>Proof document <span className="font-normal text-muted-foreground">(optional)</span></FormLabel>
+              <FormLabel>Proof document <span className="font-normal text-muted-foreground">(required)</span></FormLabel>
               <FormControl>
-                <Input
-                  key={fileKey}
-                  type="file"
-                  accept=".pdf,.png,.jpg,.jpeg"
-                  name={field.name}
-                  ref={field.ref}
-                  onBlur={field.onBlur}
-                  onChange={(event) => field.onChange(event.target.files?.[0])}
-                  className="file:mr-3 file:text-primary"
-                />
+                <ProofFilesInput id="leave-proof" resetKey={fileKey} name={field.name} inputRef={field.ref} onBlur={field.onBlur}
+                  value={field.value} onChange={field.onChange} hint={proofHint("leave", leaveType)} error={form.formState.errors.proof} />
               </FormControl>
-              <FormDescription>PDF, PNG or JPEG, under 2 MB.</FormDescription>
               <FormMessage />
             </FormItem>
           )}
@@ -425,6 +416,8 @@ const TABS = [
   { value: "correction", label: "Attendance correction" },
 ];
 const TYPE_TITLES = { leave: "Leave (whole days)", half: "Half day", overtime: "Overtime", correction: "Attendance correction" };
+// Attendance corrections are filed from My Attendance → "Request correction" on the day (2026-12-04), not here.
+const NEW_REQUEST_TYPES = ["leave", "half", "overtime"];
 
 /**
  * Leave & Overtime (2026-11-22; was "My Leave"): balances at the top, one
@@ -492,7 +485,7 @@ export function LeavePage({ leave, overtimeApi = "/api/me/overtime-requests" }) 
           </div>
           {separated
             ? <p className="text-sm text-muted-foreground" data-testid="separated-note">{SEPARATED_NOTE}</p>
-            : <Button onClick={() => setFiling(current)} data-testid="new-request"><PlusIcon aria-hidden="true" />New request</Button>}
+            : <Button onClick={() => setFiling(NEW_REQUEST_TYPES.includes(current) ? current : "leave")} data-testid="new-request"><PlusIcon aria-hidden="true" />New request</Button>}
         </CardHeader>
         <CardContent className="space-y-3">
           <FilterTabs value={current} onValueChange={setTab} label="Request type"
@@ -508,20 +501,18 @@ export function LeavePage({ leave, overtimeApi = "/api/me/overtime-requests" }) 
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>New request</DialogTitle>
-            <DialogDescription>Choose the type, then fill in the request.</DialogDescription>
+            <DialogDescription>Choose the type, then fill in the request. An attendance correction is requested from My Attendance, on the day.</DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">
             <Label htmlFor="new-request-type">Type</Label>
             <Select value={filing || "leave"} onValueChange={setFiling}>
               <SelectTrigger id="new-request-type" className="w-full" aria-label="Request type"><SelectValue /></SelectTrigger>
               <SelectContent>
-                {TABS.map((t) => <SelectItem key={t.value} value={t.value}>{TYPE_TITLES[t.value]}</SelectItem>)}
+                {NEW_REQUEST_TYPES.map((t) => <SelectItem key={t} value={t}>{TYPE_TITLES[t]}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
-          {filing === "correction"
-            ? <AttendanceCorrectionByDate onDone={() => filed("correction")} onCancel={() => setFiling(null)} />
-            : filing === "overtime"
+          {filing === "overtime"
             ? <OvertimeRequestForm apiBase={overtimeApi} settings={overtime.settings} onFiled={() => filed("overtime")} />
             : filing
               ? <LeaveRequestForm key={filing} mode={filing === "half" ? "half" : "full"} onSubmitted={filed} balance={leave.balance} filing={leave.filing} />

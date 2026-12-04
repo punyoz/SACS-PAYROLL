@@ -21,6 +21,8 @@ import { PASSWORD_MIN_LENGTH } from "@/app/login/auth-context";
 import { apiFetch, jsonBody } from "@/lib/portal/api";
 import { digitsOnly, formatDigitField, isMaskedPii } from "@/lib/portal/format";
 import { cleanNameInput, NAME_TYPING_HINT, PERSON_NAME_PATTERN, PERSON_NAME_RULE } from "@/lib/person-name";
+import { RelationshipField } from "@/components/portal/relationship-field";
+import { relationshipOtherError } from "@/lib/employees/emergency-contact";
 
 /* ════════════════════════════════════════════════════════════════════════
    Edit Account — the legacy Settings modal's "profile" view
@@ -31,7 +33,6 @@ import { cleanNameInput, NAME_TYPING_HINT, PERSON_NAME_PATTERN, PERSON_NAME_RULE
    ════════════════════════════════════════════════════════════════════════ */
 
 const SUFFIXES = ["Jr.", "Sr.", "II", "III", "IV", "V"];
-const RELATIONSHIPS = ["Spouse", "Parent", "Child", "Sibling", "Guardian", "Relative", "Partner", "Friend", "Other"];
 const NONE = "__none__";
 
 // Profile key, its digit mask (DIGIT_FIELD_SPECS), and whether it is a
@@ -166,6 +167,11 @@ export function EditAccountDialog({ open, onOpenChange, payrollReadOnly = true, 
 
   async function onSubmit(values) {
     setServerError("");
+    const relationshipError = values.emergency_contact_relationship ? relationshipOtherError(values.emergency_contact_relationship) : null;
+    if (relationshipError) {
+      form.setError("emergency_contact_relationship", { message: relationshipError });
+      return;
+    }
     const email = String(ctx?.email || "").trim();
     if (!email) {
       setServerError("Unable to identify account. Please sign in again.");
@@ -312,7 +318,17 @@ export function EditAccountDialog({ open, onOpenChange, payrollReadOnly = true, 
             <SectionLabel>Emergency contact</SectionLabel>
             <div className="grid items-start gap-4 sm:grid-cols-2">
               {nameField("emergency_contact_name", "Contact person", { maxLength: 100, placeholder: "e.g. Maria Dela Cruz", autoComplete: "off" })}
-              {selectField("emergency_contact_relationship", "Relationship", RELATIONSHIPS, "Select relationship")}
+              <FormField
+                control={form.control}
+                name="emergency_contact_relationship"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel htmlFor="account-ec-relationship">Relationship</FormLabel>
+                    <RelationshipField id="account-ec-relationship" value={field.value} onChange={field.onChange} onBlur={field.onBlur} allowNone />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </div>
             {digitField("emergency_contact_number", "Contact number", "e.g. 0918 765 4321", false)}
             <FormField

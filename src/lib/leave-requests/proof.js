@@ -100,3 +100,67 @@ export function proofMimeOfPath(path) {
   const ext = String(path || "").split(".").pop().toLowerCase();
   return MIME_OF_EXTENSION[ext] || null;
 }
+
+// ─── Proof required on every request (panel revision 2026-12-04) ─────────────
+//
+// Leave (any type, half day included), overtime and attendance corrections each
+// need one or more proof files (PDF, PNG or JPEG, under 2 MB each), filed by the
+// employee or by HR for them. Sent as `proofs: [dataUrl, ...]` (the older single
+// field — proof_url / attachment — still counts as one). Stored in the private
+// leave-proofs bucket under the employee's own folder; the row keeps every path in
+// proof_paths (20261204010000). The AWOL notice reply is not a request: optional.
+
+export const PROOF_MAX_FILES = 5;
+export const PROOF_REQUIRED_MESSAGE = "Attach a proof document: every request needs at least one (PDF, PNG or JPEG, under 2 MB each).";
+
+/** The proof data URLs a request body carries: `proofs` (array) plus the older single field. */
+export function proofsFromBody(body = {}, legacyKey = "proof_url") {
+  const list = Array.isArray(body.proofs) ? body.proofs : [];
+  const single = body[legacyKey];
+  return [...list, ...(single ? [single] : [])].map((v) => String(v ?? "").trim()).filter(Boolean);
+}
+
+/**
+ * Checks every proof (type, size, real contents). Required unless `required: false`.
+ * @returns {{ ok: true, files: { bytes: Buffer, mime: string, ext: string }[] } | { ok: false, error: string }}
+ */
+export function checkProofs(list, { required = true } = {}) {
+  if (!list.length) return required ? { ok: false, error: PROOF_REQUIRED_MESSAGE } : { ok: true, files: [] };
+  if (list.length > PROOF_MAX_FILES) return { ok: false, error: `Attach at most ${PROOF_MAX_FILES} proof files.` };
+  const files = [];
+  for (const [i, raw] of list.entries()) {
+    const label = list.length > 1 ? ` (file ${i + 1})` : "";
+    const shape = validateProofUrl(raw);
+    if (!shape.ok) return { ok: false, error: `${shape.error}${label}` };
+    const file = decodeProofDataUrl(shape.value);
+    if (!file.ok) return { ok: false, error: `${file.error}${label}` };
+    files.push(file);
+  }
+  return { ok: true, files };
+}
+
+/**
+ * Uploads checked proofs to the employee's folder. Returns { paths } or { error };
+ * on a failure the files already uploaded are removed.
+ */
+export async function uploadProofs(supabase, employeeId, files) {
+  const paths = [];
+  for (const file of files) {
+    const path = proofPathFor(employeeId, file.ext, crypto.randomUUID());
+    const up = await supabase.storage.from(LEAVE_PROOF_BUCKET).upload(path, file.bytes, { contentType: file.mime, upsert: false });
+    if (up.error) {
+      if (paths.length) await supabase.storage.from(LEAVE_PROOF_BUCKET).remove(paths).catch(() => {});
+      return { error: "The proof document could not be saved. Try again." };
+    }
+    paths.push(path);
+  }
+  return { paths };
+}
+
+/** Every stored proof path of a row (the list, else the older single path), in order. */
+export function proofPathsOf(row = {}) {
+  const list = Array.isArray(row.proof_paths) ? row.proof_paths.filter(Boolean) : [];
+  if (list.length) return list;
+  const single = row.proof_path || row.attachment_path;
+  return single ? [single] : [];
+}

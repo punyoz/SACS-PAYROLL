@@ -81,13 +81,11 @@ export async function weeklyHoursFor(supabase, { employeeId, branchId, dateKey }
 export async function leaveBalances(supabase, employeeIds, year, { requests = null } = {}) {
   const ids = [...new Set((employeeIds || []).filter(Boolean))];
   if (!ids.length) return {};
-  const [{ profiles, changes }, rules, overridesResult, regularAfterMonths] = await Promise.all([
+  // Credits follow the status only (2026-12-04): no per-employee overrides, no early Regular credits.
+  const [{ profiles, changes }, rules] = await Promise.all([
     loadClassificationContext(supabase, ids),
     loadLeaveRules(supabase),
-    fetchAllIn(() => supabase.from("leave_credit_overrides").select("*").eq("year", year).order("id", { ascending: true }), "employee_id", ids),
-    readHrNumber(supabase, "regular_credits_after_months", 12),
   ]);
-  if (overridesResult.error) throw new Error(overridesResult.error.message);
   let approved = requests;
   if (!approved) {
     const r = await fetchAllIn(() => supabase.from("leave_requests").select("id,employee_id,leave_type,start_date,end_date,status,pay_status,half_day")
@@ -101,7 +99,6 @@ export async function leaveBalances(supabase, employeeIds, year, { requests = nu
     const history = changes.get(id) || [];
     const entitlement = leaveEntitlement({
       rules, current: profile, changes: history, year, dateHired: profile.date_hired, separatedOn: profile.separated_on,
-      overrides: (overridesResult.data || []).filter((o) => o.employee_id === id), regularAfterMonths,
     });
     const mine = approved.filter((r) => String(r.employee_id) === String(id) && String(r.status).toLowerCase() === "approved"
       && Number(String(r.start_date).slice(0, 4)) === Number(year));

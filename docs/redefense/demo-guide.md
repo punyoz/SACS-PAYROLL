@@ -16,11 +16,11 @@ For the redefense on Friday, November 27, 2026. Live at https://sacs-payroll.ver
 |---|---|---|---|
 | Maricel Santos | HR | Main | Approves everything below; the Robinson HR's own payslip is approved by another HR |
 | Rowena Dizon | Accountant | Main | Processes and submits Main's payroll |
-| Marisol Santos Aquino (SACS-101) | Employee, Teacher, Regular since 2022 | Main | Vacation leave Nov 12–13; approved overtime Nov 10; honorarium ₱1,500; salary loan ₱10,000 (deducted on 16–end payslips); substitute for Carlo on Nov 17, **paid as overtime** on Nov 16–30; tenure; licensed teacher |
-| Carlo Reyes Mendoza (SACS-102) | Employee, Teacher, Probationary | Main | Sick leave Nov 17, which proposed the substitution; overtime request pending; honorarium ₱800; licensed teacher |
-| Liza Gomez Ferrer (SACS-103) | Employee, Teacher, Provisional | Main | Half day (AM) Nov 11; Nov 6 missing time-out fixed by an approved correction; Nov 18 correction pending; honorarium ₱1,000 |
+| Marisol Santos Aquino (SACS-101) | Employee, Faculty, Regular since 2022 | Main | Vacation leave Nov 12–13; approved overtime Nov 10; honorarium ₱1,500; salary loan ₱10,000 (deducted on 16–end payslips); substitute for Carlo on Nov 17, **paid as overtime** on Nov 16–30; tenure; licensed teacher |
+| Carlo Reyes Mendoza (SACS-102) | Employee, Faculty, **Probationary: Year 1** (hired Aug 2026; Regular automatically on Aug 3, 2029) | Main | Sick leave Nov 17, which proposed the substitution; overtime request pending; honorarium ₱800; licensed teacher |
+| Liza Gomez Ferrer (SACS-103) | Employee, Faculty, **Probationary: Year 1** (was Provisional; changed Dec 4, history kept) | Main | Half day (AM) Nov 11; Nov 6 missing time-out fixed by an approved correction; Nov 18 correction pending; honorarium ₱1,000 |
 | Ramon Cruz Salazar (SACS-104) | Employee, Registrar Staff, Regular | Main | Vacation leave rejected (preset remark); Nov 13 "Overtime not filed"; Nov 4 short day; **AWOL from Nov 18**: 1st notice sent, pay on hold, reply by Nov 29 |
-| Nestor Lim Pascual (SACS-105) | Employee, **Maintenance**, Contractual | Main | Approved overtime Nov 6; vacation leave Dec 1 pending |
+| Nestor Lim Pascual (SACS-105) | Employee, **Maintenance**, Contractual until the owner decides (Regular or Probationary) | Main | Approved overtime Nov 6; vacation leave Dec 1 pending |
 
 The other accounts on payroll are Andrea Villanueva, Ehd Astillero Refuerzo, Jane Dela Pena Benitez, Jarvis Pasion, Joanna Marquez, Reinjelyn Garaña, Teresa Bautista, Nona Guido, Jane Marinel (Robinson, Accountant and HR) and Karlos Dela Cruz (Robinson). Each has a complete record and the same kind of data, with lates, leave, loans (Andrea's cash advance, Jane's salary loan) and tenure (Andrea).
 
@@ -77,3 +77,16 @@ The other accounts on payroll are Andrea Villanueva, Ehd Astillero Refuerzo, Jan
 **E. Attendance correction:** Liza › My Attendance › Nov 18 → the pending correction. Maricel approves it and sees the pay difference.
 
 **F. Special working day:** Maricel › Attendance › Holidays & Duty › Sat Nov 21 make-up. Marisol's attendance shows the day.
+
+## Panel revisions of December 4 → where to show them
+
+| # | Item | Login | Page | What to show |
+|---|---|---|---|---|
+| P1 | Create an employee | Maricel | HR › Employees › Add employee | No Employment type; the employee is created |
+| P2 | Two statuses | Maricel | Add employee › Employment status | Regular, Probationary only; Liza is now Probationary (her history shows Provisional → Probationary) |
+| P3 | Teaching positions | Maricel | Add employee › Category Teaching › Position | Only Department Head and Faculty; Non-Teaching keeps its list |
+| P4 | Probation | Maricel | HR › Employees (Employment column); Change status | Carlo and Liza "Probationary: Year 1"; "Regular from … (automatic)" |
+| P5 | Leave credits | Maricel; Carlo | HR › Settings › Status & leave rules; My Requests | Regular 5 / Probationary 3, read-only; Carlo has 3 |
+| P6 | New request | Carlo | My Requests › New request | Types: Leave, Half day, Overtime; Sick Leave from 3 days back; submit without a file → "Attach a proof document" |
+| P6 | Proof for HR | Maricel | HR › Approvals › Leave | "View proof" opens the file; older requests filed before Dec 4 say "No proof (filed before proof was required)" |
+| P7 | Relationship Others | Maricel | Add employee › Emergency contact | Others (specify) opens a box |

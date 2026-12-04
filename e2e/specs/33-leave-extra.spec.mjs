@@ -10,6 +10,7 @@ import { main, settle } from "../support/portal.mjs";
 import { api, choose, confirm, manilaDay, pickDate, refresh, newRequest } from "../support/flow.mjs";
 import { db, profileByEmail, rows } from "../support/db.mjs";
 import { ACCOUNTS } from "../accounts.mjs";
+import { PROOFS, PROOF_FILE } from "../support/proof.mjs";
 
 const TAG = `E2E-LV-${Date.now().toString(36)}`;
 const REJECT_REASON = "E2E: a sick leave needs a medical certificate";
@@ -52,7 +53,7 @@ test.afterAll(async () => {
 test("leave extras: no proof / without pay, overlap refused, HR rejects + notice, payroll effect", async ({ page, monitor }) => {
   monitor.allow(/^409 POST \/api\/employee\/leave-requests/, /status of 409/);
   const ana = await profileByEmail(ACCOUNTS.employee.email);
-  const mine = async (reason) => rows(db().from("leave_requests").select("id,status,pay_status,proof_url,start_date,end_date").eq("employee_id", ana.id).eq("reason", reason));
+  const mine = async (reason) => rows(db().from("leave_requests").select("id,status,pay_status,proof_url,proof_paths,start_date,end_date").eq("employee_id", ana.id).eq("reason", reason));
   const made = [];
 
   await step(page, `Employee Ana > Leave > Vacation Leave WITHOUT pay ${D1} to ${D2}, no proof file`, async () => {
@@ -64,18 +65,21 @@ test("leave extras: no proof / without pay, overlap refused, HR rejects + notice
     await pickDate(page, form.getByLabel("Start date"), D1);
     await pickDate(page, form.getByLabel("End date"), D2);
     await form.getByPlaceholder("State the reason for your leave request").fill(`${TAG} unpaid`);
+    await form.locator("#leave-proof").setInputFiles(PROOF_FILE);
     await form.getByRole("button", { name: /Submit/ }).click();
     await settle(page);
     await expect(main(page).getByRole("cell", { name: `${TAG} unpaid` })).toBeVisible();
     const saved = await mine(`${TAG} unpaid`);
     expect(saved).toHaveLength(1);
     expect(saved[0]).toMatchObject({ pay_status: "without_pay", start_date: D1, end_date: D2 });
-    expect(saved[0].proof_url || null, "no proof was attached").toBeNull();
+    // The proof (required, 2026-12-04) is a private file: its path is on the row, never the base64.
+    expect(saved[0].proof_url || null, "no base64 proof in the row").toBeNull();
+    expect(saved[0].proof_paths, "the proof file is stored").toHaveLength(1);
     made.push(saved[0].id);
   });
 
   await step(page, `Employee Ana > Leave > a WITH-pay leave ${D2} to ${D3} overlapping it (refused)`, async () => {
-    const res = await api(page, "POST", "/api/employee/leave-requests", { leave_type: "Sick Leave", pay_status: "with_pay", start_date: D2, end_date: D3, reason: `${TAG} overlap`, employee_name: "Ana Lopez" });
+    const res = await api(page, "POST", "/api/employee/leave-requests", { proofs: PROOFS, leave_type: "Sick Leave", pay_status: "with_pay", start_date: D2, end_date: D3, reason: `${TAG} overlap`, employee_name: "Ana Lopez" });
     console.log(`  · overlapping leave answered ${res.status}: ${JSON.stringify(res.data).slice(0, 160)}`);
     const saved = await mine(`${TAG} overlap`);
     if (saved.length) made.push(saved[0].id);
@@ -84,9 +88,9 @@ test("leave extras: no proof / without pay, overlap refused, HR rejects + notice
   });
 
   await step(page, `Employee Ana > Leave > a WITH-pay leave on ${D3} only (no overlap) and a Sick Leave on ${DR}`, async () => {
-    const paid = await api(page, "POST", "/api/employee/leave-requests", { leave_type: "Sick Leave", pay_status: "with_pay", start_date: D3, end_date: D3, reason: `${TAG} paid`, employee_name: "Ana Lopez" });
+    const paid = await api(page, "POST", "/api/employee/leave-requests", { proofs: PROOFS, leave_type: "Sick Leave", pay_status: "with_pay", start_date: D3, end_date: D3, reason: `${TAG} paid`, employee_name: "Ana Lopez" });
     expect(paid.status, JSON.stringify(paid.data)).toBe(201);
-    const toReject = await api(page, "POST", "/api/employee/leave-requests", { leave_type: "Sick Leave", pay_status: "with_pay", start_date: DR, end_date: DR, reason: `${TAG} to reject`, employee_name: "Ana Lopez" });
+    const toReject = await api(page, "POST", "/api/employee/leave-requests", { proofs: PROOFS, leave_type: "Sick Leave", pay_status: "with_pay", start_date: DR, end_date: DR, reason: `${TAG} to reject`, employee_name: "Ana Lopez" });
     expect(toReject.status, JSON.stringify(toReject.data)).toBe(201);
     made.push((await mine(`${TAG} paid`))[0].id, (await mine(`${TAG} to reject`))[0].id);
   });

@@ -18,6 +18,9 @@ import { DatePicker } from "@/components/portal/date-picker";
 import { RequestStatusBadge, StatusBadge } from "@/components/portal/status-badge";
 import { usePortalSession } from "@/components/portal/session";
 import { apiFetch, jsonBody } from "@/lib/portal/api";
+import { ProofLinks } from "@/components/portal/proof-viewer";
+import { ProofFilesInput } from "@/components/portal/proof-files-input";
+import { proofFilesError, proofHint, readProofFiles } from "@/lib/leave-requests/proof-hints";
 
 /*
  * Overtime requests (Part B, 2026-11-22): filed ahead like leave; HR approves
@@ -66,6 +69,8 @@ export function overtimeRulesText(s) {
 export function OvertimeRequestForm({ apiBase = "/api/me/overtime-requests", settings = null, onFiled }) {
   const { notify } = usePortalSession();
   const [form, setForm] = React.useState({ request_date: "", planned_start: "", planned_end: "", reason: "" });
+  const [files, setFiles] = React.useState([]);
+  const [fileKey, setFileKey] = React.useState(0);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e?.target ? e.target.value : e }));
@@ -77,14 +82,19 @@ export function OvertimeRequestForm({ apiBase = "/api/me/overtime-requests", set
       setError("Fill in the date, the planned start and end, and the reason (at least 3 characters).");
       return;
     }
+    // Proof required (2026-12-04).
+    const proofError = proofFilesError(files);
+    if (proofError) { setError(proofError); return; }
     setBusy(true);
     setError("");
     try {
-      const res = await apiFetch(apiBase, jsonBody("POST", form));
+      const res = await apiFetch(apiBase, jsonBody("POST", { ...form, proofs: await readProofFiles(files) }));
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "The request was not filed.");
       notify("Overtime request filed", `${form.request_date} · ${form.planned_start}-${form.planned_end}${data.request?.late_filing ? " · Late filing" : ""}`, "success");
       setForm({ request_date: "", planned_start: "", planned_end: "", reason: "" });
+      setFiles([]);
+      setFileKey((k) => k + 1);
       onFiled?.();
     } catch (err) {
       setError(err.message);
@@ -107,6 +117,10 @@ export function OvertimeRequestForm({ apiBase = "/api/me/overtime-requests", set
       <div className="space-y-1.5">
         <Label htmlFor="ot-reason">Reason / task</Label>
         <Textarea id="ot-reason" rows={3} maxLength={500} value={form.reason} onChange={set("reason")} placeholder="What the overtime is for" />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="ot-proof">Proof document <span className="font-normal text-muted-foreground">(required)</span></Label>
+        <ProofFilesInput id="ot-proof" resetKey={fileKey} value={files} onChange={setFiles} hint={proofHint("overtime")} />
       </div>
       {error ? <p role="alert" className="text-sm text-destructive" data-testid="ot-error">{error}</p> : null}
       <Button type="submit" disabled={busy}>{busy ? <Loader2Icon className="animate-spin" aria-hidden="true" /> : <SendIcon aria-hidden="true" />}File overtime request</Button>
@@ -192,6 +206,7 @@ export function HrOvertimeRequests() {
         <li>{r.facts.pay_text}</li>
         <li>Approved this cutoff: {r.facts.approved_in_cutoff_text}</li>
         {r.facts.pay_rule ? <li>{r.facts.pay_rule}</li> : null}
+        <li>{r.proof_count ? <ProofLinks type="overtime" id={r.id} count={r.proof_count} /> : <span className="text-warning">No proof (filed before proof was required)</span>}</li>
       </ul>
     ) },
     { key: "status", header: "Status", cell: (r) => (

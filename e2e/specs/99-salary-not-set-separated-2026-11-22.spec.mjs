@@ -12,6 +12,7 @@ import { as } from "../support/auth.mjs";
 import { main, settle } from "../support/portal.mjs";
 import { api } from "../support/flow.mjs";
 import { db, psql, profileByEmail } from "../support/db.mjs";
+import { PROOFS } from "../support/proof.mjs";
 
 const OUT = join(process.cwd(), "screenshots", "2026-11-22-followups");
 mkdirSync(OUT, { recursive: true });
@@ -50,7 +51,7 @@ test("separated: the leave and overtime forms give way to one line; the server r
     await expect(main(page).getByRole("button", { name: "File overtime request" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Submit leave request/ })).toHaveCount(0);
     await main(page).screenshot({ path: join(OUT, "separated-leave-page.png") });
-    const filed = await api(page, "POST", "/api/me/overtime-requests", { request_date: "2026-12-01", planned_start: "17:00", planned_end: "18:00", reason: "After separation" });
+    const filed = await api(page, "POST", "/api/me/overtime-requests", { proofs: PROOFS, request_date: "2026-12-01", planned_start: "17:00", planned_end: "18:00", reason: "After separation" });
     expect(filed.status).toBe(403);
   } finally {
     psql(`update profiles set employee_status = '${bea.employee_status || "Active"}' where id = '${bea.id}';`);

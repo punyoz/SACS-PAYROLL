@@ -13,6 +13,7 @@ import { main, settle } from "../support/portal.mjs";
 import { api, manilaDay, newRequest, requestTab } from "../support/flow.mjs";
 import { db, profileByEmail } from "../support/db.mjs";
 import { ACCOUNTS } from "../accounts.mjs";
+import { PROOFS } from "../support/proof.mjs";
 
 const OUT = reportDir("leave-overtime");
 mkdirSync(OUT, { recursive: true });
@@ -55,6 +56,8 @@ for (const [role, pageId] of [["employee", "emp-leave"], ["hr", "hr-my-leave"], 
       const leaveForm = await newRequest(page, "leave");
       await expect(leaveForm.getByLabel("End date")).toBeVisible();
       await expect(leaveForm.getByRole("combobox", { name: "Length" })).toHaveCount(0);
+      // Proof required on every request (2026-12-04).
+      await expect(leaveForm.getByText("(required)")).toBeVisible();
       await page.screenshot({ path: join(OUT, `${role}-new-request-leave.png`) });
       await page.keyboard.press("Escape");
       const halfForm = await newRequest(page, "half");
@@ -78,7 +81,7 @@ test("employee: the tab is in the address; a pending overtime shows its count on
   const day = weekday(4);
   await db().from("overtime_requests").delete().eq("employee_id", bea.id).eq("request_date", day);
   await as(page, "employee2", "emp-leave");
-  const filed = await api(page, "POST", "/api/me/overtime-requests", { request_date: day, planned_start: "17:00", planned_end: "18:00", reason: "E2E Leave & Overtime tab count" });
+  const filed = await api(page, "POST", "/api/me/overtime-requests", { proofs: PROOFS, request_date: day, planned_start: "17:00", planned_end: "18:00", reason: "E2E Leave & Overtime tab count" });
   expect(filed.status, JSON.stringify(filed.data)).toBe(201);
   try {
     await page.goto("/employee?page=emp-leave&lo_tab=overtime");

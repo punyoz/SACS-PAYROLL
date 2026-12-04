@@ -60,8 +60,11 @@ describe("validateEmergencyContact", () => {
   });
 
   it("matches the relationship list the database allows", () => {
-    const migration = readFileSync("supabase/migrations/20260924134806_profiles_emergency_contact.sql", "utf8");
-    EMERGENCY_RELATIONSHIP_OPTIONS.forEach((option) => expect(migration).toContain(`'${option}'`));
+    // The constraint since the panel revision (2026-12-04): the five words, or "Others: <who>".
+    const migration = readFileSync("supabase/migrations/20261204010000_panel_revisions.sql", "utf8");
+    const check = migration.slice(migration.indexOf("ADD CONSTRAINT profiles_emergency_contact_relationship_valid"));
+    EMERGENCY_RELATIONSHIP_OPTIONS.filter((o) => o !== "Others").forEach((option) => expect(check).toContain(`'${option}'`));
+    expect(check).toContain("'^Others: [^ ].{1,59}$'");
   });
 
   it("maps to profiles columns", () => {

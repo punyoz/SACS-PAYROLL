@@ -67,11 +67,14 @@ describe("leave proof bucket and routes", () => {
   });
 
   it("new requests store the file, not the base64, and remove it if the row is not saved", () => {
+    // 2026-12-04: one or more files (proofs), each checked by its first bytes, all stored and all removed on failure.
     const route = readFileSync("src/app/api/employee/leave-requests/route.js", "utf8");
-    expect(route).toContain("decodeProofDataUrl(proof.value)");
+    expect(route).toContain('checkProofs(proofsFromBody(body, "proof_url"))');
+    expect(readFileSync("src/lib/leave-requests/proof.js", "utf8")).toMatch(/const file = decodeProofDataUrl\(shape\.value\);/);
     expect(route).toContain('proof_url: "",');
     expect(route).toContain("proof_path: proofPath,");
-    expect(route).toContain(".remove([proofPath])");
+    expect(route).toContain("proof_paths: uploaded.paths,");
+    expect(route).toContain(".remove(uploaded.paths)");
   });
 
   it("HR's list says a stored proof exists without sending it or its path", () => {
@@ -79,11 +82,11 @@ describe("leave proof bucket and routes", () => {
     expect(route).toContain("has_stored_proof: Boolean(proofPath)");
   });
 
-  it("the proof route checks the permission, refuses self scope, and checks the branch", () => {
+  it("the proof route opens a file for HR, the Super Admin and the filer only, never cached", () => {
+    // 2026-12-04 (proofs private): behaviour per role is tested in panel-revisions-2026-12-04.test.js.
     const route = readFileSync("src/app/api/hr/leave-requests/proof/route.js", "utf8");
-    expect(route).toContain('requirePermission(request, "leave_approval", "read")');
-    expect(route).toContain("denySelfScopeList(guard)");
-    expect(route).toContain("denyForeignBranch(guard, row.branch_id)");
+    expect(route).toContain('const reviewer = guard.role === "hr" || guard.role === "super_admin";');
+    expect(route).toContain("if (!reviewer && String(row.employee_id) !== String(guard.userId))");
     expect(route).toContain('"Cache-Control": "no-store"');
   });
 });

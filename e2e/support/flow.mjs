@@ -89,7 +89,8 @@ export async function writeRemark(page, prefix, text, { preset = null } = {}) {
  * Leave & Overtime (2026-11-22): open "New request", choose the type
  * ("leave" | "half" | "overtime") and return the dialog's form.
  */
-const REQUEST_TYPE = { leave: "Leave (whole days)", half: "Half day", overtime: "Overtime", correction: "Attendance correction" };
+// Attendance correction is no longer a New request type (2026-12-04): My Attendance > Request correction.
+const REQUEST_TYPE = { leave: "Leave (whole days)", half: "Half day", overtime: "Overtime" };
 export async function newRequest(page, type = "leave") {
   const dialog = page.getByRole("dialog", { name: "New request" });
   await page.locator("#portal-main").getByTestId("new-request").click();

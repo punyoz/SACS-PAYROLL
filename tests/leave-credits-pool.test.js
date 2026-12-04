@@ -17,11 +17,16 @@ describe("one pool a year", () => {
     // Only the pool: no per-type entitlement any more.
     expect(probationary["Vacation Leave"]).toBeUndefined();
   });
-  it("from the 1-year anniversary the Regular 5, pro-rated (the calculation is shown in parts)", () => {
-    // Hired Jul 1, 2025 as Provisional: 3 a year until Jun 30, 2026, then 5: 181 days at 3 + 184 days at 5 = 1.49 + 2.52 = 4.01 -> 4.
-    const e = leaveEntitlement({ rules, current: { employee_type: "Teaching", employment_status: "Provisional" }, year: 2026, dateHired: "2025-07-01" })[POOL_LEAVE_TYPE];
+  it("from the day the employee becomes Regular, 5, pro-rated (the calculation is shown in parts)", () => {
+    // 2026-12-04: the status decides (no 1-year anniversary bump). Probationary until Jun 30, 2026, Regular from Jul 1
+    // (the automatic regularization): 181 days at 3 + 184 days at 5 = 1.49 + 2.52 = 4.01 -> 4.
+    const changes = [{ field: "employment_status", old_value: "Probationary", new_value: "Regular", effective_on: "2026-07-01", created_at: "2026-07-01" }];
+    const e = leaveEntitlement({ rules, current: { employee_type: "Teaching", employment_status: "Regular" }, changes, year: 2026, dateHired: "2025-07-01" })[POOL_LEAVE_TYPE];
     expect(e.days).toBe(4);
     expect(e.parts.map((p) => p.rule_days)).toEqual([3, 5]);
+    // Still Probationary a year after hiring: 3 (not 5).
+    const still = leaveEntitlement({ rules, current: { employee_type: "Teaching", employment_status: "Probationary" }, year: 2026, dateHired: "2025-07-01" })[POOL_LEAVE_TYPE];
+    expect(still.days).toBe(3);
   });
   it("the legal minimum: a Regular pool under 5 is flagged; new staff's 3 is not", () => {
     expect(legalMinimumWarnings(rules, "2026-11-24")).toEqual([]);

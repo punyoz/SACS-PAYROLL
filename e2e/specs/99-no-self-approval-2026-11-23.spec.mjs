@@ -11,6 +11,7 @@ import { main, settle } from "../support/portal.mjs";
 import { api, manilaDay } from "../support/flow.mjs";
 import { db, profileByEmail, psql, rows } from "../support/db.mjs";
 import { ACCOUNTS } from "../accounts.mjs";
+import { PROOFS } from "../support/proof.mjs";
 
 const lastWeekday = () => {
   for (let n = 1; n < 10; n += 1) {
@@ -34,7 +35,7 @@ test("HR's own requests go to another HR covering their branch, else the Super A
     monitor.at("HR > Leave & Overtime (own request)");
     await as(page, "hr", "hr-my-leave");
     await settle(page);
-    const filed = await api(page, "POST", "/api/attendance/corrections", { log_id: log.id, fix_type: "missing_in", time_in: "08:00", time_out: "17:00", reason_code: "forgot_in" });
+    const filed = await api(page, "POST", "/api/attendance/corrections", { proofs: PROOFS, log_id: log.id, fix_type: "missing_in", time_in: "08:00", time_out: "17:00", reason_code: "forgot_in" });
     expect(filed.status, JSON.stringify(filed.data)).toBe(200);
     requestId = filed.data.correction.id;
     const who = await api(page, "GET", "/api/me/approver");
@@ -51,7 +52,7 @@ test("HR's own requests go to another HR covering their branch, else the Super A
   await step(page, "HR's own overtime request also waits for the Super Admin", async () => {
     const otDay = manilaDay(3);
     await db().from("overtime_requests").delete().eq("employee_id", hr.id).eq("request_date", otDay);
-    const ot = await api(page, "POST", "/api/me/overtime-requests", { request_date: otDay, planned_start: "17:00", planned_end: "18:00", reason: "E2E own overtime" });
+    const ot = await api(page, "POST", "/api/me/overtime-requests", { proofs: PROOFS, request_date: otDay, planned_start: "17:00", planned_end: "18:00", reason: "E2E own overtime" });
     expect([200, 201], JSON.stringify(ot.data)).toContain(ot.status);
     expect((await api(page, "PATCH", "/api/hr/overtime-requests", { id: ot.data.request.id, decision: "approve", remark: { code: "approve.as_requested" } })).status).toBe(403);
   });

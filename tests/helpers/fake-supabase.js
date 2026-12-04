@@ -40,7 +40,31 @@ export function resetDb() {
   rpc.results = {};
   state.maxRows = null;
   state.missing = new Set(DEFAULT_MISSING_TABLES);
+  storage.clear();
 }
+
+// Storage (2026-12-04): "<bucket>/<path>" -> { bytes, contentType }, for the proof uploads.
+state.storage ??= new Map();
+export const storage = state.storage;
+const bucketApi = (bucket) => ({
+  upload: async (path, bytes, options = {}) => {
+    const key = `${bucket}/${path}`;
+    if (storage.has(key) && !options.upsert) return { data: null, error: { message: "The resource already exists" } };
+    storage.set(key, { bytes: Buffer.from(bytes), contentType: options.contentType || null });
+    return { data: { path }, error: null };
+  },
+  download: async (path) => {
+    const file = storage.get(`${bucket}/${path}`);
+    return file ? { data: new Blob([file.bytes]), error: null } : { data: null, error: { message: "Object not found" } };
+  },
+  remove: async (paths = []) => {
+    paths.forEach((path) => storage.delete(`${bucket}/${path}`));
+    return { data: paths, error: null };
+  },
+  createSignedUrl: async (path) => (storage.has(`${bucket}/${path}`)
+    ? { data: { signedUrl: `https://storage.test/${bucket}/${path}?token=t` }, error: null }
+    : { data: null, error: { message: "Object not found" } }),
+});
 
 export function table(name) {
   if (!db[name]) db[name] = [];
@@ -279,6 +303,7 @@ export function commitPayrollEntries({ p_items: items = [] } = {}) {
 export const supabaseModule = {
   createClient: () => ({
     from: (name) => query(name),
+    storage: { from: (bucket) => bucketApi(bucket) },
     rpc: async (fn, args) => {
       rpc.calls.push({ fn, args });
       const result = rpc.results[fn];
