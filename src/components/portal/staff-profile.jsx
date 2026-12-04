@@ -12,6 +12,8 @@ import { usePortalSession } from "@/components/portal/session";
 import { apiFetch } from "@/lib/portal/api";
 import { DIGIT_FIELD_SPECS, formatContactNumber, formatPiiForDisplay, initialsOf } from "@/lib/portal/format";
 import { dateLabel } from "@/lib/portal/payroll-preview";
+import { statusLabel } from "@/lib/employees/classification";
+import { manilaDateKey } from "@/lib/payroll/periods";
 
 /*
  * The Profile page of the staff portals (Admin / HR / Super Admin):
@@ -49,7 +51,8 @@ export function EmploymentSection({ employment }) {
         <InfoList items={[
           { label: "Employee ID", value: e.employee_id },
           { label: "Category", value: e.category },
-          { label: "Employment status", value: e.employment_status },
+          // "Probationary: Year 2" for a teacher (2026-12-04), from the date hired.
+          { label: "Employment status", value: statusLabel({ employee_type: e.category, employment_status: e.employment_status, probation_start: e.date_hired }, manilaDateKey()) },
           { label: "Position", value: e.position },
           { label: "Branch", value: e.branch },
           { label: "Date hired", value: e.date_hired ? dateLabel(e.date_hired) : "" },

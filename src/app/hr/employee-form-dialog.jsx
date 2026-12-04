@@ -16,6 +16,9 @@ import { LicenseSection } from "@/components/portal/license-section";
 import { SeparateEmployeeDialog } from "./separate-employee-dialog";
 import { ClassificationDialog } from "./classification-dialog";
 import { SearchableSelect } from "@/components/portal/searchable-select";
+import { RelationshipField } from "@/components/portal/relationship-field";
+import { relationshipOtherError } from "@/lib/employees/emergency-contact";
+import { positionCategoryError, positionsForCategory } from "@/lib/hr/positions";
 import { usePortalSession } from "@/components/portal/session";
 import { apiFetch, jsonBody } from "@/lib/portal/api";
 import { digitsOnly, formatDigitField } from "@/lib/portal/format";
@@ -44,8 +47,8 @@ const SEXES = ["Male", "Female"];
 const CIVIL = ["Single", "Married", "Widowed", "Legally Separated", "Annulled"];
 const TYPES = ["Teaching", "Non-Teaching"];
 const EMPLOYMENT_TYPES = ["Full-time"]; // no part-time employees (2026-11-23); not shown
-const EMPLOYMENT_STATUSES = ["Regular", "Probationary", "Provisional", "Contractual"];
-const RELATIONSHIPS = ["Spouse", "Parent", "Child", "Sibling", "Guardian", "Relative", "Partner", "Friend", "Other"];
+// Panel revision 2026-12-04: Regular or Probationary only.
+const EMPLOYMENT_STATUSES = ["Regular", "Probationary"];
 const NONE = "__none__";
 
 const DIGIT_SPEC = {
@@ -69,8 +72,9 @@ const LABELS = {
 };
 
 const REQUIRED_COMMON = [
+  // Employment type is not asked (everyone is Full-time; the server sets it): never required here (2026-12-04 fix).
   "first_name", "last_name", "email", "employee_status", "date_of_birth", "sex", "civil_status", "employee_type", "position",
-  "employment_type", "employment_status", "date_hired", "address", "cp_number", "sss_number", "philhealth_number",
+  "employment_status", "date_hired", "address", "cp_number", "sss_number", "philhealth_number",
   "pagibig_number", "tin_number",
 ];
 const REQUIRED_CREATE = [
@@ -78,7 +82,8 @@ const REQUIRED_CREATE = [
   "emergency_contact_name", "emergency_contact_relationship", "emergency_contact_number", "emergency_contact_address",
 ];
 
-const positionForRole = (role) => (String(role || "").toLowerCase() === "accountant" ? "Accountant" : "Employee");
+// "Employee" is not a position (2026-12-04): only an Accountant gets a default.
+const positionForRole = (role) => (String(role || "").toLowerCase() === "accountant" ? "Accountant" : "");
 
 function parseDate(value) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
@@ -102,7 +107,7 @@ function pick(options, value) {
 function emptyValues() {
   return {
     first_name: "", middle_initial: "", last_name: "", suffix: "", email: "", role: "employee", employee_status: "Active", branch_id: "",
-    date_of_birth: "", sex: "", civil_status: "", employee_type: "", position: "Employee", employment_type: "", employment_status: "",
+    date_of_birth: "", sex: "", civil_status: "", employee_type: "", position: "", employment_type: "", employment_status: "",
     date_hired: "", basic_salary: "", address: "", cp_number: "", emergency_contact_name: "", emergency_contact_relationship: "",
     emergency_contact_number: "", emergency_contact_address: "", sss_number: "", philhealth_number: "", pagibig_number: "",
     tin_number: "", contract_end_date: "",
@@ -128,7 +133,8 @@ function valuesFromEmployee(e) {
     date_hired: e.date_hired || "",
     address: e.address || "",
     emergency_contact_name: e.emergency_contact_name || "",
-    emergency_contact_relationship: pick(RELATIONSHIPS, e.emergency_contact_relationship),
+    // As stored ("Spouse", "Others: Cousin"); a retired word shows as Others with the word kept.
+    emergency_contact_relationship: e.emergency_contact_relationship || "",
     emergency_contact_address: e.emergency_contact_address || "",
   });
   // A record from before the name parts were stored: best-effort split of full_name.
@@ -155,11 +161,8 @@ function validate(values, { creating, ecOnFile }) {
   const v = (key) => String(values[key] ?? "").trim();
   const fail = (key, message) => ({ errors: { [key]: message }, summary: message });
 
-  // A contract has an end date (HR is reminded before it; Part A).
-  if (creating && v("employment_status") === "Contractual") {
-    if (!parseDate(v("contract_end_date"))) return fail("contract_end_date", "Contract end date is required for a Contractual employee.");
-    if (v("date_hired") && v("contract_end_date") < v("date_hired")) return fail("contract_end_date", "Contract end date must be on or after the date hired.");
-  }
+  const positionMismatch = positionCategoryError(v("employee_type"), v("position"));
+  if (positionMismatch) return fail("position", positionMismatch);
   if (!NAME.test(v("first_name"))) return fail("first_name", `First name may contain ${PERSON_NAME_RULE}.`);
   if (v("middle_initial") && !NAME.test(v("middle_initial"))) return fail("middle_initial", `Middle name may contain ${PERSON_NAME_RULE}.`);
   if (!NAME.test(v("last_name"))) return fail("last_name", `Last name may contain ${PERSON_NAME_RULE}.`);
@@ -201,6 +204,8 @@ function validate(values, { creating, ecOnFile }) {
     if (!v("emergency_contact_name")) return fail("emergency_contact_name", "Emergency contact person is required.");
     if (!NAME.test(v("emergency_contact_name"))) return fail("emergency_contact_name", `Emergency contact name may contain ${PERSON_NAME_RULE}.`);
     if (!v("emergency_contact_relationship")) return fail("emergency_contact_relationship", "Select the emergency contact's relationship.");
+    const relationshipError = relationshipOtherError(v("emergency_contact_relationship"));
+    if (relationshipError) return fail("emergency_contact_relationship", relationshipError);
     if (v("emergency_contact_address").length < 5) return fail("emergency_contact_address", "Enter the emergency contact's complete address.");
     if (!/^09\d{9}$/.test(ecNumber)) return fail("emergency_contact_number", "Emergency contact number must be an 11-digit PH mobile number starting with 09.");
     if (ecNumber === cp) return fail("emergency_contact_number", "Emergency contact number must be different from the employee's own number.");
@@ -209,7 +214,7 @@ function validate(values, { creating, ecOnFile }) {
   const payload = {
     first_name: v("first_name"), middle_initial: v("middle_initial"), last_name: v("last_name"), suffix: v("suffix"), email: v("email"),
     date_of_birth: v("date_of_birth"), sex: v("sex"), civil_status: v("civil_status"), employee_type: v("employee_type"),
-    position: v("position"), employment_type: v("employment_type"), employment_status: v("employment_status"),
+    position: v("position"), employment_status: v("employment_status"),
     employee_status: v("employee_status"), date_hired: v("date_hired"), address: v("address"), cp_number: cp,
     sss_number: sss, philhealth_number: philhealth, pagibig_number: pagibig, tin_number: tin,
   };
@@ -217,7 +222,6 @@ function validate(values, { creating, ecOnFile }) {
     payload.role = v("role");
     payload.branch_id = v("branch_id");
     payload.basic_salary = basicSalary;
-    if (v("employment_status") === "Contractual") payload.contract_end_date = v("contract_end_date");
   }
   payload.emergency_contact_name = v("emergency_contact_name");
   payload.emergency_contact_relationship = v("emergency_contact_relationship");
@@ -310,8 +314,10 @@ export function EmployeeFormDialog({ mode, employee, branches, defaultBranch, br
   const set = (key, value) => {
     setValues((current) => {
       const next = { ...current, [key]: value };
-      // A role change moves only a default position (Employee / Accountant).
+      // A role change moves only a default position (Accountant).
       if (key === "role" && ["", "employee", "accountant"].includes(String(current.position || "").toLowerCase())) next.position = positionForRole(value);
+      // A category change clears a position that does not fit it (Teaching: Faculty or Department Head only).
+      if (key === "employee_type" && positionCategoryError(value, next.position)) next.position = "";
       return next;
     });
     if (errors[key] && String(value || "").trim()) setErrors((current) => ({ ...current, [key]: "" }));
@@ -465,9 +471,10 @@ export function EmployeeFormDialog({ mode, employee, branches, defaultBranch, br
               <div className="space-y-2">
                 <SearchableSelect id="emp-form-position" label="Position" value={values.position || ""} onValueChange={(v) => set("position", v)}
                   placeholder="Select position" searchPlaceholder="Search positions…"
-                  options={[...new Set([...(values.position ? [values.position] : []), ...positions])].sort((a, b) => a.localeCompare(b)).map((p) => ({ value: p, label: p }))}
+                  options={[...new Set([...(values.position && !positionCategoryError(values.employee_type, values.position) ? [values.position] : []), ...positionsForCategory(values.employee_type, positions)])]
+                    .sort((a, b) => a.localeCompare(b)).map((p) => ({ value: p, label: p }))}
                   aria-invalid={errors.position ? true : undefined} aria-describedby={errors.position ? "emp-form-position-error" : undefined} />
-                {newPosition.open ? (
+                {values.employee_type === "Teaching" ? null : newPosition.open ? (
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <Input id="emp-form-new-position" aria-label="New position" maxLength={80} autoFocus placeholder="e.g. Teacher I" value={newPosition.name}
                       onChange={(e) => setNewPosition((c) => ({ ...c, name: e.target.value, error: "" }))}
@@ -482,9 +489,10 @@ export function EmployeeFormDialog({ mode, employee, branches, defaultBranch, br
                 )}
                 {newPosition.error ? <p className="text-sm text-destructive" role="alert">{newPosition.error}</p> : null}
               </div>
-            ), { required: true, hint: "Pick from the list, or add one. The list never repeats a position, whatever the capitals." })}
+            ), { required: true, hint: values.employee_type === "Teaching"
+              ? "Teaching staff: Faculty or Department Head."
+              : "Pick from the list, or add one. The list never repeats a position, whatever the capitals." })}
             {field("employment_status", classLocked ? readOnly("employment_status", values.employment_status) : select("employment_status", EMPLOYMENT_STATUSES, "Select employment status"), { required: true })}
-            {creating && values.employment_status === "Contractual" ? field("contract_end_date", date("contract_end_date"), { required: true, hint: "HR is reminded before it." }) : null}
             {classLocked ? (
               <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
                 <Button type="button" variant="outline" size="sm" onClick={() => setClassifying(true)}>Change status…</Button>
@@ -512,7 +520,10 @@ export function EmployeeFormDialog({ mode, employee, branches, defaultBranch, br
               <p className="-mt-2 text-xs text-muted-foreground sm:col-span-2">No emergency contact on file for this employee yet. Fill in all four fields to add one.</p>
             ) : null}
             {field("emergency_contact_name", name("emergency_contact_name", { maxLength: 100, placeholder: "e.g. Maria Dela Cruz" }), { required: creating })}
-            {field("emergency_contact_relationship", select("emergency_contact_relationship", RELATIONSHIPS, "Select relationship", { allowNone: !creating }), { required: creating })}
+            {field("emergency_contact_relationship", (
+              <RelationshipField id="emp-form-emergency_contact_relationship" value={values.emergency_contact_relationship} onChange={(v) => set("emergency_contact_relationship", v)}
+                allowNone={!creating} invalid={Boolean(errors.emergency_contact_relationship)} describedBy={aria("emergency_contact_relationship")["aria-describedby"]} />
+            ), { required: creating })}
             {field("emergency_contact_number", digits("emergency_contact_number", { type: "tel", placeholder: "e.g. 0918 765 4321" }), { wide: true, required: creating })}
             {field("emergency_contact_address", <Textarea {...aria("emergency_contact_address")} rows={2} maxLength={200} placeholder="House no., street, barangay, city/municipality, province" value={values.emergency_contact_address} onChange={(e) => set("emergency_contact_address", e.target.value)} />, { wide: true, required: creating })}
 

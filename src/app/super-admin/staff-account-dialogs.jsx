@@ -17,7 +17,6 @@ import { apiFetch, fetchJson, jsonBody } from "@/lib/portal/api";
 import { digitsOnly, formatDigitField } from "@/lib/portal/format";
 import {
   CIVIL_STATUSES,
-  EMERGENCY_RELATIONSHIPS,
   NAME_SUFFIXES,
   SEXES,
   STAFF_ROLE_LABELS,
@@ -28,6 +27,7 @@ import {
 } from "@/lib/portal/staff-rules";
 import { cn } from "@/lib/utils";
 import { SALARY_MAX } from "@/lib/input-limits";
+import { RelationshipField } from "@/components/portal/relationship-field";
 
 /*
  * Add Staff Account (openSAStaffAccountModal / submitSAStaffAccount) and Edit
@@ -165,6 +165,12 @@ function useFieldKit(form, prefix) {
     </Select>
   );
 
+  // Spouse … Guardian, or Others with a box for who (2026-12-04).
+  const relationship = (name, { allowNone = false } = {}) => (
+    <RelationshipField id={id(name)} value={values[name] || ""} onChange={(v) => set(name, v)} onBlur={() => blur?.(name)} allowNone={allowNone}
+      invalid={aria(name)["aria-invalid"]} describedBy={aria(name)["aria-describedby"]} />
+  );
+
   /** HR serves every branch and Super Admin reaches every branch, so only Admin picks one (saApplyStaffBranchRule). */
   const branch = (branches) => {
     const role = values.role;
@@ -202,7 +208,7 @@ function useFieldKit(form, prefix) {
     return field("branch_id", select("branch_id", branches.map((b) => ({ value: String(b.id), label: b.name })), branches.length ? "Select branch" : "No active branches"), { required: true });
   };
 
-  return { field, text, select, branch, aria, id };
+  return { field, text, select, relationship, branch, aria, id };
 }
 
 function roleOptions() {
@@ -252,7 +258,7 @@ export function EditStaffDialog({ user, branches, open, onOpenChange, onSaved })
       role: user.role || "admin",
       branch_id: user.branch_id ? String(user.branch_id) : "",
       emergency_contact_name: user.emergency_contact_name || "",
-      emergency_contact_relationship: EMERGENCY_RELATIONSHIPS.includes(user.emergency_contact_relationship) ? user.emergency_contact_relationship : "",
+      emergency_contact_relationship: user.emergency_contact_relationship || "",
       emergency_contact_address: user.emergency_contact_address || "",
       emergency_contact_number: formatDigitField(user.emergency_contact_number, "emergency_contact_number"),
       password: "",
@@ -339,7 +345,7 @@ export function EditStaffDialog({ user, branches, open, onOpenChange, onSaved })
     }
   }
 
-  const { field, text, select } = kit;
+  const { field, text, select, relationship } = kit;
 
   return (
     <>
@@ -362,7 +368,7 @@ export function EditStaffDialog({ user, branches, open, onOpenChange, onSaved })
             <SectionTitle>Emergency contact</SectionTitle>
             {!ecOnFile ? <p className="-mt-2 text-xs text-muted-foreground sm:col-span-2">No emergency contact on file for this account yet. Fill in all four fields to add one.</p> : null}
             {field("emergency_contact_name", text("emergency_contact_name", { placeholder: "e.g. Maria Dela Cruz", autoCapitalize: "words" }), { required: false })}
-            {field("emergency_contact_relationship", select("emergency_contact_relationship", EMERGENCY_RELATIONSHIPS, "Select relationship", { allowNone: true }), { required: false })}
+            {field("emergency_contact_relationship", relationship("emergency_contact_relationship", { allowNone: true }), { required: false })}
             {field("emergency_contact_number", text("emergency_contact_number", { type: "tel", inputMode: "numeric", placeholder: "e.g. 0918 765 4321" }), { required: false })}
             {field("emergency_contact_address", text("emergency_contact_address", { placeholder: "e.g. 45 Rizal Ave, Pasig City" }), { required: false })}
 
@@ -474,7 +480,7 @@ export function AddStaffDialog({ branches, open, onOpenChange, onSaved }) {
       branch_id: role === "admin" || role === "hr" ? v("branch_id") : "",
       ...(role === "hr" ? { basic_salary: Number(v("basic_salary")) } : {}),
       // HR is on payroll: its employment status and type (Part A).
-      ...(role === "hr" ? { employment_status: v("employment_status"), employment_type: v("employment_type"), contract_end_date: v("contract_end_date") } : {}),
+      ...(role === "hr" ? { employment_status: v("employment_status") } : {}),
       employee_status: v("employee_status"),
       date_of_birth: v("date_of_birth"),
       // Admin / Super Admin are not on payroll (2026-11-22): no date hired.
@@ -512,7 +518,7 @@ export function AddStaffDialog({ branches, open, onOpenChange, onSaved }) {
     }
   }
 
-  const { field, text, select, aria } = kit;
+  const { field, text, select, relationship, aria } = kit;
   const dateField = (name, props = {}) => (
     <DatePicker {...aria(name)} value={form.values[name] ?? ""} onChange={(value) => form.set(name, value)} {...props} />
   );
@@ -541,9 +547,7 @@ export function AddStaffDialog({ branches, open, onOpenChange, onSaved }) {
           {form.values.role === "hr"
             ? field("basic_salary", text("basic_salary", { type: "number", min: "0.01", max: String(SALARY_MAX), step: "0.01", inputMode: "decimal", placeholder: "e.g. 18500" }), { required: true, hint: "Monthly, in pesos." })
             : null}
-          {form.values.role === "hr" ? field("employment_status", select("employment_status", ["Regular", "Probationary", "Provisional", "Contractual"], "Select"), { required: true }) : null}
-          {form.values.role === "hr" && form.values.employment_status === "Contractual"
-            ? field("contract_end_date", dateField("contract_end_date"), { required: true, hint: "HR is reminded before it." }) : null}
+          {form.values.role === "hr" ? field("employment_status", select("employment_status", ["Regular", "Probationary"], "Select"), { required: true }) : null}
 
           <SectionTitle>Personal information</SectionTitle>
           {field("date_of_birth", dateField("date_of_birth", { min: "1900-01-01", max: latestBirthDate() }), { hint: "Must be at least 18 years old. Used with the last name to build the first-time password." })}
@@ -557,7 +561,7 @@ export function AddStaffDialog({ branches, open, onOpenChange, onSaved }) {
 
           <SectionTitle>Emergency contact</SectionTitle>
           {field("emergency_contact_name", text("emergency_contact_name", { placeholder: "e.g. Maria Dela Cruz", autoCapitalize: "words" }), { required: true })}
-          {field("emergency_contact_relationship", select("emergency_contact_relationship", EMERGENCY_RELATIONSHIPS, "Select relationship"), { required: true })}
+          {field("emergency_contact_relationship", relationship("emergency_contact_relationship"), { required: true })}
           {field("emergency_contact_number", text("emergency_contact_number", { type: "tel", inputMode: "numeric", placeholder: "e.g. 0918 765 4321" }), { required: true })}
           {field("emergency_contact_address", text("emergency_contact_address", { placeholder: "e.g. 45 Rizal Ave, Pasig City" }), { required: true })}
 

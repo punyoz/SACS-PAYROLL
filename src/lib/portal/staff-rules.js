@@ -9,11 +9,13 @@
 import { digitsOnly } from "./format";
 import { PERSON_NAME_PATTERN } from "@/lib/person-name";
 import { SALARY_MAX, pesoLimit } from "@/lib/input-limits";
+import { relationshipOtherError, splitRelationship } from "@/lib/employees/emergency-contact";
 
 export const STAFF_ROLES = ["super_admin", "admin", "hr"];
 export const STAFF_ROLE_LABELS = { super_admin: "Super Admin", admin: "Admin", hr: "HR" };
 export const NAME_SUFFIXES = ["Jr.", "Sr.", "II", "III", "IV", "V"];
-export const EMERGENCY_RELATIONSHIPS = ["Spouse", "Parent", "Child", "Sibling", "Guardian", "Relative", "Partner", "Friend", "Other"];
+// Panel revision 2026-12-04: one list with the server; "Others" is stored as "Others: <who>".
+export { EMERGENCY_RELATIONSHIP_OPTIONS as EMERGENCY_RELATIONSHIPS } from "@/lib/employees/emergency-contact";
 export const SEXES = ["Male", "Female"];
 export const CIVIL_STATUSES = ["Single", "Married", "Widowed", "Legally Separated", "Annulled"];
 export const MIN_STAFF_AGE = 18;
@@ -171,7 +173,11 @@ export const STAFF_RULES = {
     },
   },
   emergency_contact_relationship: {
-    check: (v, values, o) => (emergencySkipped(values, o) || EMERGENCY_RELATIONSHIPS.includes(v) ? "" : "Select a relationship."),
+    check: (v, values, o) => {
+      if (emergencySkipped(values, o)) return "";
+      if (!splitRelationship(v).relationship) return "Select a relationship.";
+      return relationshipOtherError(v) || "";
+    },
   },
   emergency_contact_number: {
     digits: "emergency_contact_number",

@@ -39,7 +39,7 @@ export const TEACHING_PROBATION_YEARS = 3;
 
 /**
  * Where a probationary employee is in the probation, from the start (the date hired, or the
- * latest change to Probationary). Teaching: { year: 1..3, ends_on }; Non-Teaching: { ends_on }.
+ * latest change to Probationary). Teaching: { year: 1..3, ends_on, renewal_on }; Non-Teaching: { ends_on }.
  * Null when not Probationary or the start is unknown.
  */
 export function probationInfo({ employee_type, employment_status, probation_start }, todayKey, probationMonths = 6) {
@@ -48,7 +48,9 @@ export function probationInfo({ employee_type, employment_status, probation_star
   if (employee_type !== "Teaching") return { ends_on: addMonths(start, probationMonths) };
   let done = 0;
   while (done < TEACHING_PROBATION_YEARS && addMonths(start, 12 * (done + 1)) <= todayKey) done += 1;
-  return { year: Math.min(done + 1, TEACHING_PROBATION_YEARS), ends_on: addMonths(start, 12 * TEACHING_PROBATION_YEARS) };
+  const year = Math.min(done + 1, TEACHING_PROBATION_YEARS);
+  // The next yearly contract renewal (the anniversaries before the end): HR renews the contract then.
+  return { year, ends_on: addMonths(start, 12 * TEACHING_PROBATION_YEARS), renewal_on: year < TEACHING_PROBATION_YEARS ? addMonths(start, 12 * year) : null };
 }
 
 /** "Probationary: Year 2" for a teacher, "Probationary" otherwise; other statuses as they are. */

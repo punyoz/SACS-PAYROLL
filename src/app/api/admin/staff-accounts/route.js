@@ -143,7 +143,6 @@ export async function POST(request) {
       ...(record.role === "hr" ? {
         employment_status: record.employment_status,
         employment_type: record.employment_type,
-        ...(record.employment_status === "Contractual" ? { contract_end_date: record.contract_end_date } : {}),
       } : {}),
       archived: false,
     };
@@ -189,7 +188,7 @@ export async function POST(request) {
         ...(record.role === "hr" ? {
           employment_status: record.employment_status,
           employment_type: record.employment_type,
-          contract_end_date: record.employment_status === "Contractual" ? record.contract_end_date : null,
+          contract_end_date: null, // no Contractual status since 2026-12-04
         } : {}),
         ...emergencyContactColumns(emergencyContact),
       },

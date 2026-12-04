@@ -371,7 +371,6 @@ export async function POST(request) {
       civil_status: record.civil_status,
       employment_type: record.employment_type,
       employment_status: record.employment_status,
-      ...(record.employment_status === "Contractual" && record.contract_end_date ? { contract_end_date: record.contract_end_date } : {}),
       rfid_status: record.employee_status,
       employee_status: record.employee_status,
       archived: false,
@@ -430,7 +429,7 @@ export async function POST(request) {
           // Columns since 20261121010000 (the nightly jobs and payroll read them there).
           employment_status: record.employment_status || null,
           employment_type: record.employment_type || null,
-          contract_end_date: record.employment_status === "Contractual" ? record.contract_end_date || null : null,
+          contract_end_date: null, // no Contractual status since 2026-12-04
           cp_number: normalizeDigits(body.cp_number, 11) || null,
           date_hired: normalizeText(body.date_hired, "") || null,
           address: normalizeText(body.address, "") || null,
