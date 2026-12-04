@@ -257,6 +257,14 @@ export function EmployeeFormDialog({ mode, employee, branches, defaultBranch, br
   // Positions HR picks from and adds to (alpha test B3, /api/hr/positions).
   const [positions, setPositions] = React.useState([]);
   const [newPosition, setNewPosition] = React.useState({ open: false, name: "", error: "", busy: false });
+  // Each opening is its own session: the close after a save never closes a form opened since (2026-12-04:
+  // HR closed it, opened Add employee again, and the timer closed the new form with what was typed).
+  const session = React.useRef(0);
+  React.useEffect(() => { if (open) session.current += 1; }, [open]);
+  const closeAfterSave = (ms) => {
+    const mine = session.current;
+    setTimeout(() => { onSaved(); if (session.current === mine) onOpenChange(false); }, ms);
+  };
   React.useEffect(() => {
     if (!open) return;
     setNewPosition({ open: false, name: "", error: "", busy: false });
@@ -361,11 +369,11 @@ export function EmployeeFormDialog({ mode, employee, branches, defaultBranch, br
         const created = data.employee || {};
         setFeedback({ text: `${created.full_name || "Employee"} created (${created.employee_id || "ID pending"}). They will be asked to change their default password on first sign-in.`, tone: "success" });
         notify("Employee Created", `${created.full_name || "New employee"} has been added.`, "success");
-        setTimeout(() => { onOpenChange(false); onSaved(); }, 1200);
+        closeAfterSave(1200);
       } else {
         setFeedback({ text: "Employee updated successfully.", tone: "success" });
         notify("Employee Updated", `${result.payload.first_name} ${result.payload.last_name}'s record was saved.`, "success");
-        setTimeout(() => { onOpenChange(false); onSaved(); }, 700);
+        closeAfterSave(700);
       }
     } catch (error) {
       setFeedback({ text: error.message, tone: "error" });

@@ -20,11 +20,7 @@ export async function addEmployee(page, e) {
   await f("middle_initial").fill("Reyes");
   await f("last_name").fill(last);
   await f("email").fill(email);
-  // The role by keyboard: a pointer click on its option closed the whole dialog now and then (run 2026-12-04).
-  await f("role").click();
-  await page.keyboard.type(e.role);
-  await page.keyboard.press("Enter");
-  await expect(f("role")).toHaveText(e.role);
+  await choose(page, f("role"), e.role);
   await choose(page, f("branch_id"), BRANCH);
   await pickDate(page, f("date_of_birth"), e.dob);
   await choose(page, f("sex"), "Male");
@@ -54,6 +50,7 @@ export async function addEmployee(page, e) {
   expect(Number(p.basic_salary)).toBe(Number(e.salary));
   const [y, m, dd] = e.dob.split("-");
   savePerson(e.key, { id: p.id, email, password: `${titled(last)}${m}${dd}${y}!`, role: e.role === "Accountant" ? "accountant" : "employee", name: `${e.first} Reyes ${last}`, short: `${e.first}`, employee_id: p.employee_id, salary: Number(e.salary), status: e.status, type: e.type, position: p.position });
+  // Close at once and open the next (bug 4: the save's delayed close shut the next form).
   if (await d.isVisible()) await page.keyboard.press("Escape");
   await expect(d).toBeHidden();
 }

@@ -12,3 +12,11 @@ describe("Process Payroll: the Accountant's own row (bug 1)", () => {
     expect(page).toMatch(/\["self", "Your own payslip/);
   });
 });
+
+describe("Add employee: the close after a save (bug 4)", () => {
+  it("closes only the form it saved, never one opened since", () => {
+    const src = readFileSync("src/app/hr/employee-form-dialog.jsx", "utf8");
+    expect(src).toMatch(/if \(session\.current === mine\) onOpenChange\(false\)/);
+    expect(src).not.toMatch(/setTimeout\(\(\) => \{ onOpenChange\(false\); onSaved\(\); \}/);
+  });
+});
