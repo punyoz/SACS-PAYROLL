@@ -151,6 +151,7 @@ export function EmployeesPage({ refreshKey }) {
       searchValue: (e) => `${e.employment_status || ""}`,
       cell: (e) => (
         <div className="whitespace-nowrap">
+          {/* shortcut: Year N counts from the date hired, not a later change to Probationary; the Change status dialog shows the exact one. */}
           <span>{statusLabel({ ...e, probation_start: e.date_hired }, manilaDateKey()) || "—"}</span>
           {e.classification_unconfirmed ? <StatusBadge tone="warning" className="ml-1.5">Needs HR confirmation</StatusBadge> : null}
         </div>
