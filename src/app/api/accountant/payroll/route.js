@@ -114,7 +114,7 @@ import { isOnPayroll } from "@/lib/payroll/on-payroll";
 import { eligibilityRefusal } from "@/lib/employees/classification-server";
 import { loadClassificationContext } from "@/lib/employees/classification-server";
 import { classificationOn } from "@/lib/employees/classification";
-import { cutoffClosed, gateRuleIncentives, loadIncentiveGate, syncIncentiveRecommendations } from "@/lib/payroll/incentive-recommendations";
+import { cutoffClosed, gateRuleIncentives, loadIncentiveGate, recommendationsFor, ruleIncentiveRecompute, syncIncentiveRecommendations } from "@/lib/payroll/incentive-recommendations";
 import { splitNegativeIncentives } from "@/lib/payroll/negative-items";
 import { extraDayLines } from "@/lib/attendance/special-days";
 import { NEW_ITEM_KINDS, withPayTypeNames } from "@/lib/payroll/pay-types";
@@ -4524,9 +4524,12 @@ export async function GET(request) {
       const firsts = await readPayrollEntries(supabase, { employeeIds: employees.map((e) => e.id), labels: [firstLabel] });
       const firstOf = new Map(firsts.entries.map((e) => [e.employee_id, e]));
       const taxRows = await loadFlagTaxRows(supabase);
-      sortedEntries.filter((e) => e.pay_period === activePeriod.label).forEach((entry) => {
+      const current = sortedEntries.filter((e) => e.pay_period === activePeriod.label);
+      const recs = await recommendationsFor(supabase, current.filter((e) => e.status !== "draft"));
+      current.forEach((entry) => {
         const change = firstHalfChange(entry, firstOf.get(entry.employee_id) || null, { taxRows });
-        if (change) recompute[entry.employee_id] = change.reason;
+        const reason = change?.reason || (entry.status !== "draft" ? ruleIncentiveRecompute(entry, recs) : null);
+        if (reason) recompute[entry.employee_id] = reason;
       });
     }
 
@@ -4568,6 +4571,8 @@ export async function GET(request) {
       active_list: activeList,
       // employee id -> why the period's 2nd half needs recompute.
       needs_recompute: recompute,
+      // The Accountant's own row when another Accountant of the branch processes it (POST refuses it).
+      self_processing_blocked: guard.scope !== SCOPE_ALL && guard.userId && (await activeAccountantIds(supabase, guard.branchId)).length > 1 ? [String(guard.userId)] : [],
       payroll_runs_locked: Object.values(payrollRuns).some((r) => isLockedRun(r)),
       // From Oct 1, 2026: legal contribution tables and BIR withholding tax
       // (src/lib/payroll/statutory.js); the table lets the form preview the
@@ -5232,7 +5237,10 @@ async function recomputeNeeded(supabase, employeeId, periodLabel) {
   const { entries } = await readPayrollEntries(supabase, { employeeIds: [employeeId], labels: [periodLabel, firstLabel] });
   const second = entries.find((e) => e.pay_period === periodLabel) || null;
   if (!second) return null;
-  return firstHalfChange(second, entries.find((e) => e.pay_period === firstLabel) || null);
+  const change = firstHalfChange(second, entries.find((e) => e.pay_period === firstLabel) || null);
+  if (change || second.status === "draft") return change;
+  const reason = ruleIncentiveRecompute(second, await recommendationsFor(supabase, [second]));
+  return reason ? { reason } : null;
 }
 
 async function handleGenerate(supabase, body, guard, { override = false } = {}) {

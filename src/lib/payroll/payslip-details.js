@@ -13,6 +13,7 @@ import { employeePayslipView, payrollLineGroups } from "@/lib/payroll/line-tags"
 import { resolveTaxTableRows, taxTableFromRows } from "@/lib/payroll/semi-monthly";
 import { classificationLabel } from "@/lib/employees/classification";
 import { periodFromLabel } from "@/lib/payroll/periods";
+import { requiresApproval } from "@/lib/payroll/runs";
 import { paidLeaveDailyRate, payslipTables } from "@/lib/payroll/payslip-tables";
 import { fetchAllIn } from "@/lib/supabase/fetch-all";
 
@@ -108,7 +109,9 @@ export function payslipStatus(entry, runStatus = null) {
         : "Released before HR approval was required",
     };
   }
-  if (entry?.approved_at || !entry?.run_id) return { label: "Paid", pay_date_label: formatManilaDate(entry?.approved_at) };
+  if (entry?.approved_at) return { label: "Paid", pay_date_label: formatManilaDate(entry?.approved_at) };
+  // Not in a run yet: Paid only before HR approval was required (as recordStatusMeta); else not sent to HR yet.
+  if (!entry?.run_id) return requiresApproval(entry?.pay_period) ? { label: "Ready for HR", pay_date_label: null } : { label: "Paid", pay_date_label: formatManilaDate(entry?.approved_at) };
   if (runStatus === "rejected") return { label: "Returned by HR", pay_date_label: null };
   return { label: "Pending HR approval", pay_date_label: null };
 }

@@ -118,6 +118,9 @@ describe("payslip status, pay date and file name", () => {
     expect(payslipStatus({ status: "paid", run_id: "r" }).label).toBe("Pending HR approval");
     expect(payslipStatus({ status: "paid", run_id: "r" }, "rejected").label).toBe("Returned by HR");
     expect(payslipStatus({ status: "paid", run_id: null }).label).toBe("Paid"); // a final pay: its own approval
+    // 2026-12-04: a Final payslip processed but not submitted yet is not Paid (Pay Record header said "Paid").
+    expect(payslipStatus({ status: "paid", run_id: null, pay_period: "November 16-30, 2026" })).toEqual({ label: "Ready for HR", pay_date_label: null });
+    expect(payslipStatus({ status: "paid", run_id: null, pay_period: "August 16-31, 2026" }).label).toBe("Paid"); // before approval was required
   });
 
   it("names the file by payslip number and dates, no spaces", () => {

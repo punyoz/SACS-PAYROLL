@@ -22,7 +22,7 @@ import {
   shapeRunItem,
 } from "@/lib/payroll/runs";
 import { LEFT_OUT_AS, LEFT_OUT_LABELS, branchRoster, expectedInRun, firstHalfChange, firstHalfLabelOf } from "@/lib/payroll/run-roster";
-import { recommendationsFor, ruleIncentiveBlockers } from "@/lib/payroll/incentive-recommendations";
+import { recommendationsFor, ruleIncentiveBlockers, ruleIncentiveRecompute } from "@/lib/payroll/incentive-recommendations";
 
 export { expectedInRun };
 
@@ -68,10 +68,13 @@ async function firstHalvesFor(supabase, periodLabel, employeeIds) {
   return { firstLabel, byEmployee: new Map((result.data || []).map((e) => [e.employee_id, e])), taxRows: await loadFlagTaxRows(supabase) };
 }
 
-/** A 2nd half whose 1st half changed since it was computed, or null. */
+/** A 2nd half whose 1st half changed since it was computed, or whose rule incentives did (firsts.recs), or null. */
 function recomputeOf(entry, firsts) {
   if (!firsts.firstLabel) return null;
-  return firstHalfChange(entry, firsts.byEmployee.get(entry.employee_id) || null, { taxRows: firsts.taxRows });
+  const change = firstHalfChange(entry, firsts.byEmployee.get(entry.employee_id) || null, { taxRows: firsts.taxRows });
+  if (change || entry.status === "draft") return change;
+  const reason = ruleIncentiveRecompute(entry, firsts.recs);
+  return reason ? { reason } : null;
 }
 
 /** One payslip row of the run card. */
@@ -165,6 +168,8 @@ export async function describeBranchRuns(supabase, guard, periodLabel, { branche
       : { data: [] },
     firstHalvesFor(supabase, period.label, entries.map((e) => e.employee_id)),
   ]);
+  // The run card flags what the submit refuses (ruleIncentiveBlockers below).
+  if (firsts.firstLabel) firsts.recs = await recommendationsFor(supabase, entries.filter((e) => e.status !== "draft"));
   const entryById = new Map(entries.map((e) => [String(e.id), e]));
   const cutoffType = period.start_key.endsWith("-01") ? "first" : "second";
 

@@ -40,6 +40,13 @@ for (const period of PERIODS) {
     }
     for (const key of mine) expect(await entries(key, period), `${person(key).short}: one ${period} payslip`).toHaveLength(1);
     await go(page, "/accountant", `ac-process&period=${encodeURIComponent(period)}`);
+    // Bug 1 (2026-12-04): her own row was "Ready" and counted in Process all, then skipped; now blocked, with why.
+    await main(page).getByRole("searchbox", { name: "Search employees" }).fill(person("acct").short);
+    const own = main(page).getByTestId("batch-status").first();
+    await expect(own).toHaveAttribute("data-status", "blocked");
+    await own.getByRole("button", { name: /: why$/ }).click();
+    await expect(page.getByTestId("batch-blocked-reason")).toContainText("Your own payslip: another Accountant of your branch processes it.");
+    await page.keyboard.press("Escape");
     await main(page).getByRole("searchbox", { name: "Search employees" }).fill("Diego");
     await main(page).getByRole("button", { name: `More actions for ${person("head").name}` }).first().click();
     await page.getByRole("menuitem", { name: "Reprocess" }).click();

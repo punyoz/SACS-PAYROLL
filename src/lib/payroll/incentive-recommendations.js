@@ -124,6 +124,12 @@ export function ruleIncentiveBlockers(entries, recs) {
   return { waiting, recompute };
 }
 
+/** Why a payslip needs recompute for its rule-based incentives (2026-12-04), or null: the row says so, not only the submit. */
+export const RULE_INCENTIVE_RECOMPUTE_REASON = "an incentive changed after it was computed (HR approved it, or its cutoff closed)";
+export function ruleIncentiveRecompute(entry, recs) {
+  return entry && recs && ruleIncentiveBlockers([entry], recs).recompute.length ? RULE_INCENTIVE_RECOMPUTE_REASON : null;
+}
+
 /**
  * Pure (tested): the cutoff's attendance is complete. The nightly close runs at 00:05 Manila for
  * the day before, so a window ending on D is closed from D + 1 at 00:10 Manila.
