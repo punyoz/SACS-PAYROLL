@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { test, expect } from "@playwright/test";
 import { pickDate } from "../support/flow.mjs";
 import { db, rows } from "../support/db.mjs";
+import { addEmployee, registerCard } from "./forms.mjs";
 import { FAST_DIR, choose, expectNoServerErrors, letters, main, open, people, savePerson, settle } from "./lib.mjs";
 
 test.describe.configure({ mode: "serial" });
@@ -70,50 +71,6 @@ const EMPLOYEES = [
   { key: "staff", role: "Employee", first: "Nora", type: "Non-Teaching", position: /^Registrar Staff$/, status: "Regular", salary: "22000", dob: "1992-05-17" },
 ];
 
-async function addEmployee(page, e) {
-  await main(page).getByRole("button", { name: "Add employee" }).click();
-  const d = page.getByRole("dialog", { name: "Add employee" });
-  const f = (n) => d.locator(`#emp-form-${n}`);
-  const last = `Fast${Tag}`;
-  const email = `${e.first.toLowerCase()}.${tag}@e2e.test`;
-  await f("first_name").fill(e.first);
-  await f("middle_initial").fill("Reyes");
-  await f("last_name").fill(last);
-  await f("email").fill(email);
-  await choose(page, f("role"), e.role);
-  await choose(page, f("branch_id"), BRANCH);
-  await pickDate(page, f("date_of_birth"), e.dob);
-  await choose(page, f("sex"), "Male");
-  await choose(page, f("civil_status"), "Married");
-  await choose(page, f("employee_type"), e.type);
-  await f("position").click();
-  const opt = e.position ? page.getByRole("option", { name: e.position }) : page.getByRole("option");
-  await opt.first().click();
-  await choose(page, f("employment_status"), e.status);
-  await pickDate(page, f("date_hired"), "2025-06-02");
-  await f("basic_salary").fill(e.salary);
-  await f("address").fill("45 Rizal Ave, Antipolo City, Rizal");
-  await f("cp_number").fill(`0917${num(7)}`);
-  await f("emergency_contact_name").fill("Maria Fast");
-  await choose(page, f("emergency_contact_relationship"), "Spouse");
-  await f("emergency_contact_number").fill(`0918${num(7)}`);
-  await f("emergency_contact_address").fill("45 Rizal Ave, Antipolo City, Rizal");
-  await f("sss_number").fill(`34${num(8)}`);
-  await f("philhealth_number").fill(`12${num(10)}`);
-  await f("pagibig_number").fill(`12${num(10)}`);
-  await f("tin_number").fill(`1${num(8)}`);
-  await d.getByRole("button", { name: "Create employee" }).click();
-  await expect(page.getByText(/created \(/).first()).toBeVisible({ timeout: 15000 });
-  const p = await rows(db().from("profiles").select("id,role,employee_type,employment_status,position,basic_salary,employee_id").eq("email", email).single());
-  expect(p.employee_type).toBe(e.type);
-  expect(p.employment_status).toBe(e.status);
-  expect(Number(p.basic_salary)).toBe(Number(e.salary));
-  const [y, m, dd] = e.dob.split("-");
-  savePerson(e.key, { id: p.id, email, password: `${titled(last)}${m}${dd}${y}!`, role: e.role === "Accountant" ? "accountant" : "employee", name: `${e.first} Reyes ${last}`, short: `${e.first}`, employee_id: p.employee_id, salary: Number(e.salary), status: e.status, type: e.type, position: p.position });
-  if (await d.isVisible()) await page.keyboard.press("Escape");
-  await expect(d).toBeHidden();
-}
-
 test("1b. HR (first sign-in) adds the Accountant, Faculty, Department Head and Non-Teaching Staff with every field", async ({ browser }) => {
   const page = await open(browser, "hr", "hr-employees");
   for (const e of EMPLOYEES) if (!done(e.key)) await addEmployee(page, e);
@@ -152,21 +109,7 @@ test("1c. HR imports one employee from a CSV file", async ({ browser }) => {
 
 test("1d. HR registers an RFID card for each new employee", async ({ browser }) => {
   const page = await open(browser, "hr", "hr-rfid-cards");
-  for (const key of ["acct", "faculty", "head", "staff", "csv"]) {
-    const p = people()[key];
-    if (p.card) continue;
-    const uid = `8${num(9)}`;
-    await main(page).getByRole("button", { name: "Register card" }).click();
-    const d = page.getByRole("dialog");
-    await choose(page, d.locator("#rf-emp"), new RegExp(p.name.split(" ")[0]));
-    await d.locator("#rf-uid").fill(uid);
-    await d.locator("#rf-reason").fill("New hire card");
-    await d.getByRole("button", { name: "Register card" }).click();
-    await expect(d).toBeHidden({ timeout: 15000 });
-    const cards = await rows(db().from("rfid_cards").select("uid,status").eq("employee_id", p.id));
-    expect(cards.map((c) => c.uid)).toContain(uid);
-    savePerson(key, { card: uid });
-  }
+  for (const key of ["acct", "faculty", "head", "staff", "csv"]) await registerCard(page, key);
   expectNoServerErrors();
 });
 

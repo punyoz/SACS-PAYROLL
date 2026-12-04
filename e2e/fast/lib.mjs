@@ -146,7 +146,7 @@ export function shownDay(key) {
 export async function hrDecidesAdjustments(page, { decision = "Approve", who = null } = {}) {
   await go(page, "/hr", "hr-adjustment-approvals");
   const esc = (t) => t.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&");
-  const name = new RegExp("^" + decision + " .* for " + (who ? esc(who) : ".+") + "$");
+  const name = new RegExp("^" + decision + " .* for " + (who ? esc(who) : ".+") + "$", "i");
   for (let i = 0; i < 30; i += 1) {
     const button = main(page).getByRole("button", { name }).first();
     if (!(await button.count())) break;
@@ -158,4 +158,11 @@ export async function hrDecidesAdjustments(page, { decision = "Approve", who = n
     await expect(d).toBeHidden();
     await settle(page);
   }
+}
+
+/** Searchable select (paged list): type the name in its search box, then click the option. */
+export async function chooseSearch(page, trigger, text) {
+  await trigger.click();
+  await page.locator('input[placeholder^="Search"]:visible').last().fill(text);
+  await page.getByRole("option", { name: new RegExp(text, "i") }).first().click();
 }
