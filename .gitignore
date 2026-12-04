@@ -51,3 +51,6 @@ FUNCTIONS_DOCUMENTATION.pdf
 /demo-data/
 .env.demo.local
 .next-check
+
+# The school manual (private; uploaded to the private "documents" bucket, never committed: the repo is public)
+docs/manual/

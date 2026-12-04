@@ -17,6 +17,7 @@ import { TimesheetPage } from "./timesheet-page";
 import { PayslipsPage } from "./payslips-page";
 import { LeavePage } from "./leave-page";
 import { ProfilePage } from "./profile-page";
+import { ManualPage } from "@/components/portal/manual-page";
 import { MY_DESCRIPTIONS, MY_PAGE_IDS, MY_REQUEST_ALIASES, MyRequestsPage, employeeAccountItems } from "@/components/portal/my-account";
 import { navPages } from "@/lib/portal/nav-tabs";
 import { MySpecialDays } from "@/components/portal/special-days";
@@ -37,17 +38,19 @@ const NAV = [
   // School-wide and branch announcements stay where they were.
   // My Notices (AWOL, 2026-11-24) next to My Profile: "profile", which a separated account keeps.
   { section: "Communication", items: [{ id: "emp-announcements", label: "Announcements", icon: MegaphoneIcon, module: "announcements" },
-    { ...MINE.profile, tabs: [{ id: "emp-profile", label: "Profile", module: "profile" }, { id: "emp-notices", label: "My Notices", module: "profile" }] }] },
+    { ...MINE.profile, tabs: [{ id: "emp-profile", label: "Profile", module: "profile" }, { id: "emp-notices", label: "My Notices", module: "profile" },
+      { id: "emp-manual", label: "Administrative Manual", module: "profile" }] }] },
 ];
 
 const PAGES = navPages(NAV);
 const PAGE_IDS = PAGES.map((item) => item.id);
 // Page titles stay as before (the tab labels are shorter).
-const OLD_TITLES = { "emp-notices": "My Notices", "emp-attendance": "My Attendance", "emp-timesheet": "My Timesheet", "emp-leave": "My Requests", "emp-payslips": "My Payslips", "emp-requests": "Deductions & Other Pay" };
+const OLD_TITLES = { "emp-manual": "Administrative Manual", "emp-notices": "My Notices", "emp-attendance": "My Attendance", "emp-timesheet": "My Timesheet", "emp-leave": "My Requests", "emp-payslips": "My Payslips", "emp-requests": "Deductions & Other Pay" };
 
 const DESCRIPTIONS = {
   "emp-dash": null,
   "emp-announcements": "Announcements for the whole school and for your branch.",
+  "emp-manual": null,
   ...Object.fromEntries(Object.entries(MY_PAGE_IDS.emp).map(([kind, id]) => [id, MY_DESCRIPTIONS[kind]])),
 };
 
@@ -117,6 +120,7 @@ function EmployeeScreens() {
       {current === "emp-announcements" ? <AnnouncementsFeed /> : null}
       {current === "emp-profile" ? <ProfilePage /> : null}
       {current === "emp-notices" ? <MyNoticesPage refreshKey={refreshKey} /> : null}
+      {current === "emp-manual" ? <ManualPage refreshKey={refreshKey} /> : null}
     </AppShell>
   );
 }

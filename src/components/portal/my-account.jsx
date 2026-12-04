@@ -90,6 +90,8 @@ export function myAccountItem(prefix) {
         { id: ids.leave, label: "My Requests", module: "my_account" },
         { id: ids.requests, label: "Deductions & Other Pay", module: "my_account" },
         { id: ids.profile, label: "Profile", module: "profile" },
+        // The school's manual (2026-12-04), every role.
+        { id: `${prefix}-manual`, label: "Administrative Manual", module: "profile" },
       ],
     }],
   };

@@ -239,6 +239,8 @@ const API_MODULES = [
   // Profile pictures (20261102020000): every role, own picture only (the
   // route takes the user from the session).
   ["/api/profile-photo", "profile"],
+  // The school's Administrative Manual (2026-12-04): every role reads; the route lets only the Super Admin upload.
+  ["/api/documents", "profile"],
   // "My Account" (2026-11-09): the caller's own records, every role on payroll.
   ["/api/me", "my_account"],
   // My Notices (AWOL, 2026-11-24): "profile", which a separated account keeps, so they can always reply and see the outcome.

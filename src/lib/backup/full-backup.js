@@ -86,8 +86,8 @@ export const BACKUP_GROUPS = Object.freeze([
   },
   {
     key: "announcements", label: "Announcements",
-    description: "Every announcement, deleted ones included.",
-    computed: [], tables: ["branch_announcements"],
+    description: "Every announcement, deleted ones included, and the school documents list (the manual's versions; the files stay in Storage).",
+    computed: [], tables: ["branch_announcements", "school_documents"],
   },
   {
     key: "audit", label: "Audit logs",

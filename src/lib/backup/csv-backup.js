@@ -470,7 +470,7 @@ export const RESTORE_ORDER = Object.freeze([
   "branches", "profiles", "employee_positions", "employee_classification_changes", "employee_hr_reminders", "leave_credit_rules",
   "leave_credit_overrides", "statutory_leave_types", "employee_pay_rules", "leave_requests", "overtime_requests", "substitutions", "attendance_blocked_taps", "attendance_logs", "attendance_corrections", "attendance_holidays",
   "attendance_logs_history", "attendance_overtime_approvals", "rfid_terminals", "attendance_taps", "audit_logs", "branch_admin_requests",
-  "branch_announcements", "early_bird_winners", "attendance_data_gaps", "automation_actions", "employee_awol_cases", "employee_branch_assignments", "employee_license_alerts",
+  "branch_announcements", "school_documents", "early_bird_winners", "attendance_data_gaps", "automation_actions", "employee_awol_cases", "employee_branch_assignments", "employee_license_alerts",
   "employee_license_documents", "employee_license_changes", "employee_salary_changes", "employee_status_changes", "holiday_duty_assignments",
   "holiday_duty_history", "holiday_work_reviews", "payroll_runs", "payroll_approval_history", "payroll_bir_exports", "payroll_cash_advances",
   "payroll_contribution_amounts", "payroll_entries", "payroll_subsidy_settings", "payroll_subsidy_balances", "payroll_loans",

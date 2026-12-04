@@ -25,6 +25,7 @@ import { AppShell } from "@/components/portal/app-shell";
 import { PasswordGate } from "@/components/portal/password-gate";
 import { PortalSessionProvider, usePersistedPage, usePortalSession } from "@/components/portal/session";
 import { StaffProfilePage } from "@/components/portal/staff-profile";
+import { ManualPage } from "@/components/portal/manual-page";
 import { logAuditMovement } from "@/lib/portal/audit";
 import { MaintenancePage } from "./maintenance-page";
 import { AttendancePage } from "./attendance-page";
@@ -74,7 +75,9 @@ const NAV = [
       ] },
     ],
   },
-  { section: "My Account", items: [{ id: "adm-profile", label: "My Account", icon: UserRoundIcon, module: "profile" }] },
+  { section: "My Account", items: [{ id: "adm-profile", label: "My Account", icon: UserRoundIcon, tabs: [
+    { id: "adm-profile", label: "Profile", module: "profile" },
+    { id: "adm-manual", label: "Administrative Manual", module: "profile" }] }] },
 ];
 
 const NAV_ITEMS = navPages(NAV);
@@ -84,7 +87,7 @@ const TITLES = {
   "adm-dashboard": "Dashboard", "adm-announcements": "Announcements", "adm-attendance": "Branch Attendance", "adm-overtime": "Overtime & Substitute",
   "adm-leaves": "Leave Requests", "adm-transfers": "Transfer Requests", "adm-incentives": "Incentive Recommendations", "adm-schedules": "Schedule Requests",
   "adm-incidents": "Incident & AWOL Reports", "adm-maintenance": "RFID", "adm-payroll": "Payroll Summary",
-  "adm-branch-reports": "Branch Reports", "adm-pay-rates": "Pay Rates", "adm-profile": "Profile",
+  "adm-branch-reports": "Branch Reports", "adm-pay-rates": "Pay Rates", "adm-profile": "Profile", "adm-manual": "Administrative Manual",
 };
 
 const DESCRIPTIONS = {
@@ -101,6 +104,7 @@ const DESCRIPTIONS = {
   "adm-pay-rates": "View-only: your branch's daily rate and its hourly rate (daily ÷ 8). HR and the Super Admin change the daily rate.",
   "adm-maintenance": "Your branch's RFID cards, the RFID Terminal, the RFID issues you report, and the card history.",
   "adm-profile": null,
+  "adm-manual": null,
 };
 
 
@@ -170,6 +174,7 @@ function AdminScreens() {
       {current === "adm-pay-rates" ? <PayRatesPanel refreshKey={refreshKey} /> : null}
       {current === "adm-maintenance" ? <MaintenancePage refreshKey={refreshKey} description={null} issues={<RfidIssuesPage refreshKey={refreshKey} />} /> : null}
       {current === "adm-profile" ? <StaffProfilePage roleLabel="Administrator" /> : null}
+      {current === "adm-manual" ? <ManualPage refreshKey={refreshKey} /> : null}
     </AppShell>
   );
 }

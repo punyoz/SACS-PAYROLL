@@ -28,6 +28,7 @@ import { MY_DESCRIPTIONS, MY_PAGE_IDS, MyAccountScreen, myAccountItem, myPageKin
 import { navPages } from "@/lib/portal/nav-tabs";
 import { NOT_FOUND_PAGE, PortalSessionProvider, usePersistedPage, usePortalSession } from "@/components/portal/session";
 import { ProfilePage } from "@/app/employee/profile-page";
+import { ManualPage } from "@/components/portal/manual-page";
 import { AnnouncementsFeed } from "@/components/portal/announcements";
 import { GovernmentRatesPanel } from "@/components/portal/government-rates";
 import { PayRatesPanel } from "@/components/portal/pay-rates";
@@ -111,7 +112,7 @@ const TITLES = {
   "ac-loans": "Cash Advances", "ac-approvals": "Subsidies", "ac-13th": "13th month pay", "ac-final-pay": "Final Pay",
   "ac-attendance": "Attendance Records", "ac-holidays": "Holidays & Duty", "ac-monitoring": "Payroll Monitoring", "ac-reports": "Payroll Reports",
   "ac-gov-rates": "Government Rates", "ac-pay-types": "Additional Pay Types", "ac-my-attendance": "My Attendance", "ac-my-timesheet": "My Timesheet", "ac-my-payslips": "My Payslips",
-  "ac-my-leave": "My Requests", "ac-my-requests": "Deductions & Other Pay", "ac-profile": "My Profile",
+  "ac-my-leave": "My Requests", "ac-my-requests": "Deductions & Other Pay", "ac-profile": "My Profile", "ac-manual": "Administrative Manual",
 };
 const DESCRIPTIONS = {
   "ac-dashboard": "Payroll overview and activity summary for the current period.",
@@ -131,6 +132,7 @@ const DESCRIPTIONS = {
   "ac-reports": "Generate and export payroll reports for documentation and audit purposes.",
   "ac-gov-rates": "View-only — the daily and hourly pay rates, the SSS, PhilHealth, Pag-IBIG and withholding tax tables payroll uses, and every change to them.",
   "ac-profile": null,
+  "ac-manual": null,
   ...Object.fromEntries(Object.entries(MY_PAGE_IDS.ac).filter(([kind]) => kind !== "profile").map(([kind, id]) => [id, MY_DESCRIPTIONS[kind]])),
 };
 
@@ -176,6 +178,7 @@ function Screens({ current, navigate, refreshKey, refreshing, refresh }) {
       {current === "ac-holidays" ? <HolidayDutyPage refreshKey={refreshKey} /> : null}
       {current === "ac-announcements" ? <AnnouncementsFeed refreshKey={refreshKey} /> : null}
       {current === "ac-profile" ? <ProfilePage roleLabel="Accountant" /> : null}
+      {current === "ac-manual" ? <ManualPage refreshKey={refreshKey} /> : null}
       {myPageKind("ac", current) && myPageKind("ac", current) !== "profile" ? <MyAccountScreen kind={myPageKind("ac", current)} refreshKey={refreshKey} /> : null}
     </AppShell>
   );

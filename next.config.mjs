@@ -19,8 +19,9 @@ const CONTENT_SECURITY_POLICY = [
   "font-src 'self' data: https://fonts.gstatic.com",
   `img-src 'self' data: blob:${SUPABASE_ORIGIN ? ` ${SUPABASE_ORIGIN}` : ""}`,
   // The live notification bell (alpha test D2) opens a Supabase Realtime
-  // websocket to this project only; nothing else leaves the site.
-  `connect-src 'self'${SUPABASE_REALTIME ? ` ${SUPABASE_REALTIME}` : ""}${isProduction ? "" : " ws: wss:"}`,
+  // websocket to this project only. The school manual (2026-12-04) is read and
+  // uploaded through short-lived signed URLs on this project's Storage.
+  `connect-src 'self'${SUPABASE_ORIGIN ? ` ${SUPABASE_ORIGIN}` : ""}${SUPABASE_REALTIME ? ` ${SUPABASE_REALTIME}` : ""}${isProduction ? "" : " ws: wss:"}`,
   // The PWA service worker (alpha test D1) and its manifest: this site only.
   "worker-src 'self'",
   "manifest-src 'self'",
