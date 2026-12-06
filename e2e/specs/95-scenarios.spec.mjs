@@ -338,8 +338,8 @@ test("HR-07 / SA-03 / SC-14 / SA-01: audit search reaches old entries; size warn
   await step(page, "Super Admin > System health shows the database size");
   const system = await api(page, "GET", "/api/admin/system");
   expect(system.data.database_size.bytes).toBeGreaterThan(0);
-  // Supabase Pro since 2026-11-05: 8 GB (it was the Free plan's 500 MB).
-  expect(system.data.database_size.limit_bytes).toBe(8 * 1024 * 1024 * 1024);
+  // Supabase Free again since 2026-12 (Pro not renewed): 500 MB.
+  expect(system.data.database_size.limit_bytes).toBe(500 * 1024 * 1024);
   await as(page, "super_admin", "sa-dashboard");
   await expect(main(page).getByText("Database size")).toBeVisible();
 
