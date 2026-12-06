@@ -70,7 +70,7 @@ export function HistoryButton({ request }) {
   if (!entries.length) return null;
   return (
     <>
-      <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => setOpen(true)} aria-label="History"><HistoryIcon aria-hidden="true" />History</Button>
+      <Button variant="ghost" size="sm" className="px-2" onClick={() => setOpen(true)} aria-label="History"><HistoryIcon aria-hidden="true" />History</Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>

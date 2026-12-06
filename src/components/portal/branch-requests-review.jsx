@@ -119,7 +119,7 @@ export function BranchRequestsReview({ refreshKey, kinds, title, description, ic
       <CardHeader>
         <CardTitle className="flex items-center gap-2"><Icon className="size-4 text-gold-text" aria-hidden="true" />{title}</CardTitle>
         {description ? <CardDescription>{description}</CardDescription> : null}
-        <CardAction className="flex flex-wrap items-center justify-end gap-2">{hasPendingState ? <FilterTabs value={tab} onValueChange={setTab} label="Request filter" options={[{ value: "pending", label: "Pending" }, { value: "decided", label: "Decided" }, { value: "all", label: "All" }]} /> : null}<Button variant="outline" size="sm" onClick={load} disabled={state.loading}><RefreshCwIcon className={cn(state.loading && "animate-spin")} aria-hidden="true" />Refresh</Button></CardAction>
+        <CardAction className="flex flex-wrap items-center justify-end gap-2">{hasPendingState ? <FilterTabs value={tab} onValueChange={setTab} label="Request filter" options={[{ value: "pending", label: "Pending" }, { value: "decided", label: "Decided" }, { value: "all", label: "All" }]} /> : null}<Button variant="outline" size="sm" className="h-10" onClick={load} disabled={state.loading}><RefreshCwIcon className={cn(state.loading && "animate-spin")} aria-hidden="true" />Refresh</Button></CardAction>
       </CardHeader>
       <CardContent className="space-y-4">
         <DataTable toolbar={requestFilters.toolbar}
