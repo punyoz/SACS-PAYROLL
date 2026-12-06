@@ -535,3 +535,12 @@ body.sacs-ui-portal.dark {
     margin: 0;
   }
 }
+
+/* A dropdown keeps a hidden native <select> right after its button (Radix). In a
+ * "space-y" field that hidden last child made the button "not last", so the button
+ * took the gap below it: every dropdown field was 6 px taller than a text field,
+ * and a row of fields lined up by their bottoms sat 6 px off (2026-12-06).
+ * Unlayered, so it wins over the space-y utility. */
+[data-slot="select-trigger"]:has(+ select[aria-hidden="true"]:last-child) {
+  margin-block-end: 0;
+}

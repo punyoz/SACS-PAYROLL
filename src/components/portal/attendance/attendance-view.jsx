@@ -157,7 +157,7 @@ export function AttendanceToolbar({ search, range, branch, status, day, onReset,
   if (isMobile) {
     const hasFilters = Boolean(branch || status || day);
     return (
-      <div data-slot="attendance-toolbar" className="flex min-w-0 flex-col gap-2 [&_[data-slot=select-trigger]]:h-10 [&_button[data-slot=button]]:min-h-10">
+      <div data-slot="attendance-toolbar" className="flex min-w-0 flex-col gap-2 [&_[data-slot=select-trigger]]:h-10 [&_button[data-slot=button]]:min-h-10 [&_[data-slot=date-range-filter]_button]:h-10">
         {searchBox}
         <DateRangeFilter {...range} showReset={false} />
         <div className="flex items-center gap-2">

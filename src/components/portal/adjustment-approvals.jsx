@@ -125,7 +125,7 @@ export function AdjustmentApprovalsPanel({ refreshKey }) {
         </CardDescription>
         <CardAction className="flex flex-wrap items-center justify-end gap-2">
           <FilterTabs value={tab} onValueChange={setTab} label="Approval filter" options={[{ value: "pending", label: "Pending", count: data?.pending || undefined }, { value: "decided", label: "Decided" }]} />
-          <Button variant="outline" size="sm" onClick={load} disabled={state.loading}><RefreshCwIcon className={cn(state.loading && "animate-spin")} aria-hidden="true" />Refresh</Button>
+          <Button variant="outline" size="sm" className="h-10" onClick={load} disabled={state.loading}><RefreshCwIcon className={cn(state.loading && "animate-spin")} aria-hidden="true" />Refresh</Button>
         </CardAction>
       </CardHeader>
       <CardContent className="space-y-4">

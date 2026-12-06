@@ -26,6 +26,10 @@ export const FILTER_BAR = cn(
   // Date pickers' buttons carry the popover's slot (2026-11-25: they were 36 px next to 40 px controls).
   "[&_[data-slot=popover-trigger]]:h-10 [&_[data-slot=popover-trigger]]:rounded-md",
   "sm:[&>[data-filter=date]]:w-40",
+  // Filter tabs get their own line, first, above the search and the dropdowns (2026-12-06: beside the
+  // search they shrank and hid the last tabs, or pushed the dropdowns onto a third line). Every tab stays
+  // in view; only a row longer than the whole line scrolls.
+  "sm:[&_[data-slot=filter-tabs]]:order-first sm:[&_[data-slot=filter-tabs]]:basis-full",
   "[&>*:last-child:nth-child(even)]:col-span-2 sm:[&>*:last-child:nth-child(even)]:col-span-1",
 );
 

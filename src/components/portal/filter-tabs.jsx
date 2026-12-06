@@ -13,8 +13,8 @@ import { cn } from "@/lib/utils";
  * Too many tabs for the width: the row scrolls sideways by swipe, trackpad
  * or keyboard, with no scrollbar and no arrow buttons (the stray up / down
  * arrows were a scrollbar of an `overflow-x-auto` wrapper, whose
- * overflow-y then became auto too). Touch targets are 40 px on phones and
- * match the 36 px search box from the md breakpoint up.
+ * overflow-y then became auto too). 40 px high, like the search box and the
+ * dropdowns beside it (2026-12-06; it was 36 px from the md breakpoint up).
  *
  *   <FilterTabs value={filter} onValueChange={setFilter} label="Account status"
  *     options={[{ value: "all", label: "All", count: 7 }, ...]} />
@@ -25,7 +25,7 @@ export function FilterTabs({ value, onValueChange, options, label, className, li
       <div className="-mx-1 overflow-x-auto overflow-y-hidden px-1 py-0.5 scrollbar-none">
         <TabsList
           aria-label={label}
-          className={cn("w-max group-data-[orientation=horizontal]/tabs:h-auto md:group-data-[orientation=horizontal]/tabs:h-9", listClassName)}
+          className={cn("w-max group-data-[orientation=horizontal]/tabs:h-auto md:group-data-[orientation=horizontal]/tabs:h-10", listClassName)}
         >
           {options.map((option) => (
             <TabsTrigger key={option.value} value={option.value} className="min-h-10 gap-1.5 px-3 md:min-h-0">
